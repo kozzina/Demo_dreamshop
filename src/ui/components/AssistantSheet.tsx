@@ -11,6 +11,7 @@ import { canReturnToChat, returnToChat } from "../telegram";
 import { Icon } from "./Icon";
 import { Sheet } from "./Sheet";
 import styles from "./AssistantSheet.module.css";
+import { scrollToEnd } from "@/ui/scroll-to-end";
 
 const subscribeNever = () => () => {};
 const GREETING = "Я Соня, AI-ассистент магазина. Расскажите, какой сон хочется, — подберу и положу в корзину.";
@@ -79,7 +80,7 @@ function Chat({ open }: { open: boolean }) {
   }, [open, ready, lines]);
 
   useEffect(() => {
-    end.current?.scrollIntoView({ block: "end", behavior: "smooth" });
+    scrollToEnd(end.current, true);
   }, [lines, thinking]);
 
   async function send(text: string) {

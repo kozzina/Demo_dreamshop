@@ -6,6 +6,7 @@ import { nextStatus, type OrderStatus } from "@/domain/order";
 import type { FeedEvent, ManagerStats } from "@/shared/contract";
 import { api } from "@/ui/api";
 import styles from "./manager.module.css";
+import { scrollToEnd } from "@/ui/scroll-to-end";
 
 /** The phone polls for new events: cheaper and simpler than a socket for a demo. */
 const POLL_MS = 2000;
@@ -93,7 +94,7 @@ export function ManagerChat() {
   }, [absorb]);
 
   useEffect(() => {
-    end.current?.scrollIntoView({ block: "end", behavior: loaded ? "smooth" : "auto" });
+    scrollToEnd(end.current, loaded);
   }, [events.length, loaded]);
 
   async function press(number: number, status: OrderStatus) {
