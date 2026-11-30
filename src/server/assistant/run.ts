@@ -18,8 +18,34 @@ const MAX_OUTPUT_TOKENS = 700;
 /** Earlier turns sent with each message: the chat stays coherent and the request stays small. */
 const HISTORY_ROWS = 30;
 
-/** Claude Haiku 5.5 prices, USD per million tokens (prompts up to 100K tokens). Cache writes 1.25×, reads 0.1×. */
-const PRICE = { input: 0.1, output: 0.5, cacheWrite: 0.125, cacheRead: 0.01 };
+interface Price {
+  input: number;
+  output: number;
+  cacheWrite: number;
+  cacheRead: number;
+}
+
+/** Claude Haiku 5.5, USD per million tokens (prompts up to 100K tokens). Cache writes 1.25×, reads 0.1×. */
+const HAIKU_5_5: Price = { input: 0.1, output: 0.5, cacheWrite: 0.125, cacheRead: 0.01 };
+
+/**
+ * Prices of the models the daily budget can count, by the name ASSISTANT_MODEL uses:
+ * the Anthropic API name and the gateway one (see .env.example).
+ */
+const PRICES: Record<string, Price> = {
+  "claude-haiku-5-5": HAIKU_5_5,
+  "anthropic/claude-haiku-5.5": HAIKU_5_5,
+};
+
+/**
+ * A model without a known price would make the daily budget meaningless, so the assistant
+ * refuses to run on it (the buyer gets the usual fallback) instead of spending blind.
+ */
+function priceOf(model: string): Price {
+  const price = PRICES[model];
+  if (!price) throw new Error(`No price for ASSISTANT_MODEL=${model}: add it to PRICES in run.ts`);
+  return price;
+}
 
 /**
  * Limit replies say plainly that this is a demo rule, not Sonya's choice:
@@ -73,8 +99,8 @@ async function recordUsage(sessionId: string, costUsd: number) {
     });
 }
 
-const costOf = (u: Anthropic.Usage) =>
-  (u.input_tokens * PRICE.input + u.output_tokens * PRICE.output + (u.cache_creation_input_tokens ?? 0) * PRICE.cacheWrite + (u.cache_read_input_tokens ?? 0) * PRICE.cacheRead) / 1e6;
+const costOf = (u: Anthropic.Usage, price: Price) =>
+  (u.input_tokens * price.input + u.output_tokens * price.output + (u.cache_creation_input_tokens ?? 0) * price.cacheWrite + (u.cache_read_input_tokens ?? 0) * price.cacheRead) / 1e6;
 
 /**
  * Earlier turns of this buyer, oldest first. The history must start with the buyer's own text,
@@ -114,6 +140,7 @@ export async function askAssistant(session: Session, text: string): Promise<Assi
   let cost = 0;
 
   try {
+    const price = priceOf(config.assistant.model);
     const history = await loadHistory(session.id);
     for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
       const response = await anthropic().messages.create({
@@ -125,7 +152,7 @@ export async function askAssistant(session: Session, text: string): Promise<Assi
         tools: TOOLS[lang],
         messages: [...history, ...turn],
       });
-      cost += costOf(response.usage);
+      cost += costOf(response.usage, price);
       turn.push({ role: "assistant", content: response.content });
 
       const calls = response.content.filter((b): b is Anthropic.ToolUseBlock => b.type === "tool_use");
