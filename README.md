@@ -30,6 +30,7 @@ Telegram: shop bot + mini app          Portfolio site: manager phone
 - **Notifications never slow the shop down.** Order updates go to the buyer's chat after the response is sent; a Telegram failure is logged, not shown.
 - **One designed look, not a theme lottery.** The mini app is «a dreamy morning»: its own pastel palette with frosted-glass cards, a strip of nights instead of a dropdown. Concept, tokens and accessibility notes: [docs/DESIGN.md](docs/DESIGN.md).
 - **No personal data.** Telegram names are not stored, checkout uses fictional data, sessions expire.
+- **Two languages, one shop.** Russian lives at `/app` and `/manager`, English at `/en/app` and `/en/manager`: the same screens with their own copy (`src/ui/text.ts`), an English knowledge base (`content/knowledge.en.md`) and an English prompt for the assistant. In Telegram the language follows the user's app language; a buyer's sandbox keeps one language, and the shared manager feed shows every event in the viewer's language.
 
 ## Project structure
 
