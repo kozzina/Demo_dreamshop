@@ -4,7 +4,9 @@ import { activityDue, planActivity } from "@/domain/activity";
 import { today } from "@/domain/nights";
 import { db } from "../db/client";
 import { events } from "../db/schema";
-import { recordOrder, requestPayload } from "./orders";
+import { recordManagerRequest } from "./manager-requests";
+import { recordOrder } from "./orders";
+import { nextBuyerAlias } from "./sessions";
 
 /** One lock id for the whole app: only one request at a time decides whether the shop acts. */
 const ACTIVITY_LOCK = 4_242_017;
@@ -25,12 +27,12 @@ export async function maybeAddActivity(now = new Date()): Promise<void> {
     if (!activityDue(await quietSeconds(tx, now), last.id)) return;
 
     const activity = planActivity(last.id + now.getUTCHours(), today(now));
-    const [{ alias }] = (await tx.execute(sql`select 'Покупатель ' || nextval('buyer_number_seq') as alias`)).rows as { alias: string }[];
+    const [{ alias }] = (await tx.execute(sql`select ${nextBuyerAlias()} as alias`)).rows as { alias: string }[];
 
     if (activity.kind === "order") {
       await recordOrder(tx, { sessionId: null, channel: activity.channel, alias, telegramChatId: null }, activity.lines);
     } else {
-      await tx.insert(events).values({ type: "manager_called", payload: requestPayload(alias, activity.topic, activity.summary) });
+      await recordManagerRequest(tx, alias, activity.topic, activity.summary);
     }
   });
 }

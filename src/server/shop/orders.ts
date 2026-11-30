@@ -3,7 +3,6 @@ import { and, desc, eq, inArray, lt, sql } from "drizzle-orm";
 import { cartTotal, describeCart, type Cart } from "@/domain/cart";
 import { findDream, type DreamSlug } from "@/domain/catalog";
 import { cents, formatUsd } from "@/domain/money";
-import { cleanSummary, type ManagerTopic, type RequestSummary } from "@/domain/manager-request";
 import { advance, nextStatus, type OrderStatus } from "@/domain/order";
 import { fail, ok } from "@/domain/result";
 import { db, type Tx } from "../db/client";
@@ -140,25 +139,4 @@ export async function advanceStaleOrders(): Promise<void> {
     const next = nextStatus(order.status);
     if (next) await advanceOrder(order.number, next, "auto");
   }
-}
-
-/**
- * The assistant or the buyer asks for a human: a feed event every demo visitor sees, so it
- * carries a fixed topic and a cleaned one-line summary, never the buyer's raw words.
- * The summary is kept per language; `reason` stays the Russian one, as in older events.
- */
-export async function callManager(session: Session, topic: ManagerTopic, summary: RequestSummary, orderNumber?: number) {
-  await db()
-    .insert(events)
-    .values({ orderNumber: orderNumber ?? null, type: "manager_called", payload: requestPayload(session.alias, topic, summary) });
-  return ok({ called: true });
-}
-
-export function requestPayload(alias: string, topic: ManagerTopic, summary: RequestSummary) {
-  const reasons: RequestSummary = {};
-  for (const lang of ["ru", "en"] as const) {
-    const text = summary[lang];
-    if (text) reasons[lang] = cleanSummary(text, lang);
-  }
-  return { alias, topic, reasons, ...(reasons.ru ? { reason: reasons.ru } : {}) };
 }

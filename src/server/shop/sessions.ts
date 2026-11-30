@@ -12,9 +12,10 @@ export const SESSION_TTL_HOURS = 24;
 
 /**
  * Buyers in the shared feed are numbered, «Покупатель 12», from a database sequence
- * (drizzle/0002_numbered_buyers.sql). Real Telegram names are never stored.
+ * (drizzle/0002_numbered_buyers.sql). Real Telegram names are never stored. The feed reads
+ * the number back in feed-event.ts. Also used for the shop's own background buyers.
  */
-const nextAlias = () => sql<string>`'Покупатель ' || nextval('buyer_number_seq')`;
+export const nextBuyerAlias = () => sql<string>`'Покупатель ' || nextval('buyer_number_seq')`;
 
 export interface Session {
   id: string;
@@ -36,7 +37,7 @@ const toSession = (row: SessionRow): Session => ({
 
 export async function createSession(channel: Channel, lang: Lang, telegramChatId: number | null = null): Promise<Session> {
   const expiresAt = new Date(Date.now() + SESSION_TTL_HOURS * 3600_000);
-  const [row] = await db().insert(sessions).values({ channel, lang, alias: nextAlias(), telegramChatId, expiresAt }).returning();
+  const [row] = await db().insert(sessions).values({ channel, lang, alias: nextBuyerAlias(), telegramChatId, expiresAt }).returning();
   return toSession(row);
 }
 

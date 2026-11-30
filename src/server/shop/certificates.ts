@@ -3,7 +3,7 @@ import { after } from "next/server";
 import { CERTIFICATE_VALID_MONTHS } from "@/domain/certificates";
 import { formatUsd, type Cents } from "@/domain/money";
 import { sendMessage } from "../telegram/bot-api";
-import { callManager } from "./orders";
+import { callManager } from "./manager-requests";
 import type { Session } from "./sessions";
 import type { Lang } from "@/shared/lang";
 

@@ -7,7 +7,8 @@ import { formatUsd } from "@/domain/money";
 import { addDays, today } from "@/domain/nights";
 import { dreamDetails } from "../knowledge";
 import { addToCart, clearCart, getCart, sessionStock, updateCartLine } from "../shop/cart";
-import { callManager, getOrder, listOrders, placeOrder } from "../shop/orders";
+import { callManager } from "../shop/manager-requests";
+import { getOrder, listOrders, placeOrder } from "../shop/orders";
 import type { Lang } from "@/shared/lang";
 import type { Session } from "../shop/sessions";
 
