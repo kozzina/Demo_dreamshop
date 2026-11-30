@@ -1,11 +1,18 @@
+import { MAX_MINUTES_PER_NIGHT, MAX_QTY_PER_DREAM, type NightConflict } from "@/domain/cart";
+import { BOOKING_WINDOW_DAYS } from "@/domain/nights";
+import type { OrderStatus } from "@/domain/order";
 import type { Lang } from "@/shared/lang";
 import { plural, pluralEn } from "./format";
 
 /**
  * Interface copy of the mini app in both languages. Russian is the original; English is
- * adapted for a foreign buyer. Shop content (sets, principles, statuses) lives in content.ts,
- * dream descriptions in the knowledge base.
+ * adapted for a foreign buyer. Shop content (sets, principles, status notes) lives in content.ts,
+ * dream descriptions in the knowledge base; the manager phone keeps its own copy next to it.
+ * Numbers from the shop rules come from the domain, so the copy cannot promise other limits.
+ * The two-dreams-a-night rule (MAX_DREAMS_PER_NIGHT) is spelled out in words: change both together.
  */
+const HOURS_PER_NIGHT = MAX_MINUTES_PER_NIGHT / 60;
+
 export interface ShopText {
   demo: string;
   demoTitle: string;
@@ -117,6 +124,7 @@ export interface ShopText {
     placedText: string;
     ask: string;
     order: (n: number) => string;
+    statuses: Record<OrderStatus, string>;
     statusLabel: (status: string) => string;
     nextStep: (status: string) => string;
     again: string;
@@ -157,6 +165,19 @@ export interface ShopText {
     placeholder: string;
     send: string;
     note: string;
+  };
+
+  /** API error codes in human words (ui/errors.ts picks the line). */
+  errors: {
+    soldOut: string;
+    onlyLeft: (n: number) => string;
+    qtyLimit: string;
+    nightConflict: string;
+    nightReason: Record<NightConflict, string>;
+    badNight: string;
+    cartEmpty: string;
+    noSession: string;
+    other: string;
   };
 }
 
@@ -220,7 +241,7 @@ const RU: ShopText = {
     pickNight: "Выбрать ночь",
     addedFor: (night) => `В корзине на ${night}`,
     alreadyInCart: (night) => `Этот сон уже в корзине на ${night} — добавим туда же. Ночь можно сменить в корзине.`,
-    rules: "На одну ночь — до двух снов и до 6 часов. Занятые ночи отмечены.",
+    rules: `На одну ночь — до двух снов и до ${HOURS_PER_NIGHT} часов. Занятые ночи отмечены.`,
     quantity: "Количество",
     adding: "Кладём…",
   },
@@ -274,6 +295,7 @@ const RU: ShopText = {
     placedText: "Статус меняется сам — следите здесь или в чате с ботом.",
     ask: "Вопрос по заказу? Спросите Соню",
     order: (n) => `Заказ №${n}`,
+    statuses: { new: "Оформлен", accepted: "Принят", assembling: "Собирается", delivering: "Ждёт ночи", delivered: "Доставлен", cancelled: "Отменён" },
     statusLabel: (status) => `Статус: ${status}`,
     nextStep: (status) => ` Дальше: ${status.toLowerCase()}.`,
     again: "Заказать ещё",
@@ -283,7 +305,7 @@ const RU: ShopText = {
     title: "Наборы и подарки",
     lead: "Два сна на две ночи подряд. Цена — сумма снов, без наценки. Удобно в подарок.",
     twoNights: "2 ночи",
-    noTwoNights: "В ближайшие 30 ночей нет двух свободных подряд.",
+    noTwoNights: `В ближайшие ${BOOKING_WINDOW_DAYS} ночей нет двух свободных подряд.`,
     addedFor: (nights) => `В корзине: ${nights.join(" и ")}`,
     soldOut: "Нет в наличии",
     adding: "Добавляем…",
@@ -314,6 +336,22 @@ const RU: ShopText = {
     placeholder: "Какой сон хочется?",
     send: "Отправить",
     note: "Соня — AI-ассистент. До 20 сообщений в день.",
+  },
+
+  errors: {
+    soldOut: "Этот сон закончился.",
+    onlyLeft: (n) => `Осталось только ${n} шт.`,
+    qtyLimit: `Не больше ${MAX_QTY_PER_DREAM} штук одного сна в заказе.`,
+    nightConflict: "Эти сны не получится поставить на одну ночь.",
+    nightReason: {
+      whole_night_dream: "«Сон без будильника» занимает всю ночь — поставьте его на отдельную ночь.",
+      too_many_dreams: "На одну ночь — не больше двух снов. Выберите другую ночь.",
+      too_long: `На одну ночь — до ${HOURS_PER_NIGHT} часов снов. Выберите другую ночь.`,
+    },
+    badNight: `Ночь можно выбрать на ближайшие ${BOOKING_WINDOW_DAYS} дней.`,
+    cartEmpty: "Корзина пуста.",
+    noSession: "Сессия устарела — обновите страницу.",
+    other: "Что-то пошло не так. Попробуйте ещё раз.",
   },
 };
 
@@ -377,7 +415,7 @@ const EN: ShopText = {
     pickNight: "Pick a night",
     addedFor: (night) => `In your cart for ${night}`,
     alreadyInCart: (night) => `This dream is already in your cart for ${night}, so we’ll add it there. You can change the night in the cart.`,
-    rules: "One night fits up to two dreams and up to 6 hours. Taken nights are marked.",
+    rules: `One night fits up to two dreams and up to ${HOURS_PER_NIGHT} hours. Taken nights are marked.`,
     quantity: "Quantity",
     adding: "Adding…",
   },
@@ -431,6 +469,7 @@ const EN: ShopText = {
     placedText: "The status updates by itself. Follow it here or in the bot chat.",
     ask: "Question about an order? Ask Sonya",
     order: (n) => `Order #${n}`,
+    statuses: { new: "Placed", accepted: "Accepted", assembling: "In the workshop", delivering: "Waiting for the night", delivered: "Delivered", cancelled: "Cancelled" },
     statusLabel: (status) => `Status: ${status}`,
     nextStep: (status) => ` Next: ${status.toLowerCase()}.`,
     again: "Order again",
@@ -440,7 +479,7 @@ const EN: ShopText = {
     title: "Sets and gifts",
     lead: "Two dreams on two nights in a row. The price is just the two dreams added up, with no markup. Makes a great gift.",
     twoNights: "2 nights",
-    noTwoNights: "There are no two free nights in a row in the next 30 days.",
+    noTwoNights: `There are no two free nights in a row in the next ${BOOKING_WINDOW_DAYS} days.`,
     addedFor: (nights) => `In your cart: ${nights.join(" and ")}`,
     soldOut: "Sold out",
     adding: "Adding…",
@@ -471,6 +510,22 @@ const EN: ShopText = {
     placeholder: "What would you like to dream?",
     send: "Send",
     note: "Sonya is an AI assistant. Up to 20 messages a day.",
+  },
+
+  errors: {
+    soldOut: "This dream is sold out.",
+    onlyLeft: (n) => `Only ${n} left.`,
+    qtyLimit: `You can order up to ${MAX_QTY_PER_DREAM} of the same dream.`,
+    nightConflict: "These dreams can’t share one night.",
+    nightReason: {
+      whole_night_dream: "“Sleep Without an Alarm” takes the whole night, so it needs a night of its own.",
+      too_many_dreams: "A night fits two dreams at most. Pick another night.",
+      too_long: `A night fits up to ${HOURS_PER_NIGHT} hours of dreams. Pick another night.`,
+    },
+    badNight: `You can pick a night within the next ${BOOKING_WINDOW_DAYS} days.`,
+    cartEmpty: "Your cart is empty.",
+    noSession: "Your session has expired. Please reload the page.",
+    other: "Something went wrong. Please try again.",
   },
 };
 

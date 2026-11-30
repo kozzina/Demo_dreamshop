@@ -5,7 +5,8 @@ import { CERTIFICATE_AMOUNTS, CERTIFICATE_VALID_MONTHS } from "@/domain/certific
 import type { Cents } from "@/domain/money";
 import { api } from "@/ui/api";
 import { Icon } from "@/ui/components/Icon";
-import { errorMessage, typo } from "@/ui/format";
+import { errorMessage } from "@/ui/errors";
+import { typo } from "@/ui/format";
 import { useLang, useText } from "@/ui/lang";
 import { useShop } from "@/ui/shop-context";
 import { haptic } from "@/ui/telegram";

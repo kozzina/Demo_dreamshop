@@ -1,6 +1,4 @@
 import { addDays, BOOKING_WINDOW_DAYS, today } from "@/domain/nights";
-import type { OrderStatus } from "@/domain/order";
-import type { ApiError } from "@/shared/contract";
 import type { Lang } from "@/shared/lang";
 
 /** Dates in the buyer's language: «пт, 28 ноября» and «Fri, Nov 28». The shop's own clock is UTC. */
@@ -73,81 +71,6 @@ export const minutesLabel = (minutes: number, lang: Lang = "ru"): string => {
   return minutes >= 60 ? `${Math.floor(minutes / 60)} ${h}${minutes % 60 ? ` ${minutes % 60} ${min}` : ""}` : `${minutes} ${min}`;
 };
 
-export const STATUS_LABELS: Record<Lang, Record<OrderStatus, string>> = {
-  ru: {
-    new: "Оформлен",
-    accepted: "Принят",
-    assembling: "Собирается",
-    delivering: "Ждёт ночи",
-    delivered: "Доставлен",
-    cancelled: "Отменён",
-  },
-  en: {
-    new: "Placed",
-    accepted: "Accepted",
-    assembling: "In the workshop",
-    delivering: "Waiting for the night",
-    delivered: "Delivered",
-    cancelled: "Cancelled",
-  },
-};
-
-/** Russian labels, kept under the old name for the Russian screens and tests. */
-export const STATUS_LABEL = STATUS_LABELS.ru;
-
-const NIGHT_REASON: Record<Lang, Record<string, string>> = {
-  ru: {
-    whole_night_dream: "«Сон без будильника» занимает всю ночь — поставьте его на отдельную ночь.",
-    too_many_dreams: "На одну ночь — не больше двух снов. Выберите другую ночь.",
-    too_long: "На одну ночь — до 6 часов снов. Выберите другую ночь.",
-  },
-  en: {
-    whole_night_dream: "“Sleep Without an Alarm” takes the whole night, so it needs a night of its own.",
-    too_many_dreams: "A night fits two dreams at most. Pick another night.",
-    too_long: "A night fits up to 6 hours of dreams. Pick another night.",
-  },
-};
-
-const ERRORS: Record<Lang, Record<string, string>> = {
-  ru: {
-    sold_out: "Этот сон закончился.",
-    qty_limit: "Не больше 5 штук одного сна в заказе.",
-    night_conflict: "Эти сны не получится поставить на одну ночь.",
-    bad_night: "Ночь можно выбрать на ближайшие 30 дней.",
-    cart_empty: "Корзина пуста.",
-    no_session: "Сессия устарела — обновите страницу.",
-    default: "Что-то пошло не так. Попробуйте ещё раз.",
-  },
-  en: {
-    sold_out: "This dream is sold out.",
-    qty_limit: "You can order up to 5 of the same dream.",
-    night_conflict: "These dreams can’t share one night.",
-    bad_night: "You can pick a night within the next 30 days.",
-    cart_empty: "Your cart is empty.",
-    no_session: "Your session has expired. Please reload the page.",
-    default: "Something went wrong. Please try again.",
-  },
-};
-
-const onlyLeft = (n: number, lang: Lang) => (lang === "ru" ? `Осталось только ${n} шт.` : `Only ${n} left.`);
-
-/** API error codes in human words. */
-export function errorMessage(error: ApiError, lang: Lang = "ru"): string {
-  const text = ERRORS[lang];
-  switch (error.error) {
-    case "not_enough_stock":
-      return error.details?.available ? onlyLeft(Number(error.details.available), lang) : text.sold_out;
-    case "night_conflict":
-      return NIGHT_REASON[lang][String(error.details?.reason)] ?? text.night_conflict;
-    case "qty_limit":
-    case "bad_night":
-    case "cart_empty":
-    case "no_session":
-      return text[error.error];
-    default:
-      return text.default;
-  }
-}
 
 const NB = " ";
 const SHORT_WORDS: Record<Lang, RegExp> = {

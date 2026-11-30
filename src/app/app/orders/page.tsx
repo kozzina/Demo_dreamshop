@@ -12,7 +12,7 @@ import { EmptyState } from "@/ui/components/EmptyState";
 import { SkeletonCards } from "@/ui/components/Skeleton";
 import { Icon } from "@/ui/components/Icon";
 import { TopBar } from "@/ui/components/TopBar";
-import { nightLabel, STATUS_LABELS } from "@/ui/format";
+import { nightLabel } from "@/ui/format";
 import { useContent, useHref, useLang, useText } from "@/ui/lang";
 import { useAssistant } from "@/ui/assistant";
 import styles from "./orders.module.css";
@@ -102,7 +102,7 @@ function OrderCard({ order, highlight }: { order: OrderView; highlight: boolean 
   const { total } = useText();
   const { statusNote } = useContent();
   const href = useHref();
-  const label = STATUS_LABELS[lang];
+  const label = t.statuses;
 
   return (
     <li className={styles.order} data-highlight={highlight || undefined}>

@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { errorMessage, minutesLabel, plural, typo } from "./format";
+import { errorMessage } from "./errors";
+import { minutesLabel, plural, typo } from "./format";
+import { TEXT } from "./text";
+
+describe("copy with the shop's limits", () => {
+  it("states the limits the domain enforces", () => {
+    expect(errorMessage({ error: "qty_limit" }, "ru")).toBe("Не больше 5 штук одного сна в заказе.");
+    expect(errorMessage({ error: "bad_night" }, "en")).toBe("You can pick a night within the next 30 days.");
+    expect(errorMessage({ error: "night_conflict", details: { reason: "too_long" } }, "ru")).toBe("На одну ночь — до 6 часов снов. Выберите другую ночь.");
+    expect(errorMessage({ error: "night_conflict", details: { reason: "toString" } }, "en")).toBe("These dreams can’t share one night.");
+    expect(TEXT.ru.buy.rules).toBe("На одну ночь — до двух снов и до 6 часов. Занятые ночи отмечены.");
+  });
+});
 
 describe("Russian plurals", () => {
   it.each([
