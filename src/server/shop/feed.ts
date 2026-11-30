@@ -3,11 +3,14 @@ import { desc, eq, gt } from "drizzle-orm";
 import { db } from "../db/client";
 import { events, orders } from "../db/schema";
 import { maybeAddActivity } from "./activity";
+import { toFeedEvent } from "./feed-event";
 import { advanceStaleOrders } from "./orders";
 import type { FeedEvent } from "@/shared/contract";
 
 export const FEED_SIZE = 50;
 
+/** Unreadable events are logged once per server instance, not on every poll of every phone. */
+const reported = new Set<number>();
 
 /**
  * The shared manager feed: the latest events of all buyers, newest first.
@@ -24,13 +27,12 @@ export async function listFeed(viewerSessionId: string | null, afterId = 0): Pro
     .where(gt(events.id, afterId))
     .orderBy(desc(events.id))
     .limit(FEED_SIZE);
-  return rows.map(({ event, orderStatus, sessionId }) => ({
-    id: event.id,
-    type: event.type,
-    orderNumber: event.orderNumber,
-    orderStatus,
-    mine: viewerSessionId !== null && sessionId === viewerSessionId,
-    payload: (event.payload ?? {}) as Record<string, unknown>,
-    createdAt: event.createdAt.toISOString(),
-  }));
+  return rows.flatMap(({ event, orderStatus, sessionId }) => {
+    const feedEvent = toFeedEvent(event, { orderStatus, mine: viewerSessionId !== null && sessionId === viewerSessionId });
+    if (!feedEvent && !reported.has(event.id)) {
+      reported.add(event.id);
+      console.error("[feed] unreadable event left out", event.id, event.type);
+    }
+    return feedEvent ? [feedEvent] : [];
+  });
 }

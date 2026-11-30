@@ -3,7 +3,9 @@
  * Type-only: nothing here runs, so it is safe to import on both sides.
  */
 import type { AgeRating, DreamSlug } from "@/domain/catalog";
+import type { ManagerTopic, RequestSummary } from "@/domain/manager-request";
 import type { OrderStatus } from "@/domain/order";
+import type { Lang } from "./lang";
 
 export interface CatalogItem {
   slug: DreamSlug;
@@ -49,18 +51,37 @@ export interface ManagerStats {
   totalToday: string;
 }
 
-/** An event of the shared manager feed, newest first from the API. */
-export interface FeedEvent {
+/** A dream's name in both languages: the shared feed shows it in the viewer's one. */
+export type LocalizedName = Record<Lang, string>;
+
+export interface FeedItem {
+  name: LocalizedName;
+  qty: number;
+  night: string;
+}
+
+interface FeedEventBase {
   id: number;
-  type: "order_created" | "status_changed" | "low_stock" | "manager_called" | "payment_passed";
   orderNumber: number | null;
   /** Current status of the event's order, so old messages show where the order is now. */
   orderStatus: OrderStatus | null;
-  /** The viewer's own order: shown as «Ваш заказ». */
+  /** The viewer's own order or request: shown as «Ваш заказ». */
   mine: boolean;
-  payload: Record<string, unknown>;
   createdAt: string;
 }
+
+/**
+ * An event of the shared manager feed, newest first from the API. The server reads the stored
+ * events (server/shop/feed-event.ts) and sends them ready to show; buyers are numbers, not names.
+ */
+export type FeedEvent = FeedEventBase &
+  (
+    | { type: "order_created"; orderNumber: number; buyer: number | null; items: FeedItem[]; total: string }
+    | { type: "low_stock"; dream: LocalizedName; left: number }
+    | { type: "manager_called"; buyer: number | null; topic: ManagerTopic | null; summary: RequestSummary }
+    | { type: "status_changed" }
+    | { type: "payment_passed" }
+  );
 
 /** One visible line of the chat with the assistant. */
 export interface ChatLine {

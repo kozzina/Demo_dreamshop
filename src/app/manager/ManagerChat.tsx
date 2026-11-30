@@ -1,8 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { findDream } from "@/domain/catalog";
-import { cleanSummary, MANAGER_TOPICS, TOPIC_LABELS, topicLine, type ManagerTopic, type RequestSummary } from "@/domain/manager-request";
+import { TOPIC_LABELS, topicLine } from "@/domain/manager-request";
 import { nextStatus, type OrderStatus } from "@/domain/order";
 import type { FeedEvent, ManagerStats } from "@/shared/contract";
 import type { Lang } from "@/shared/lang";
@@ -28,9 +27,8 @@ interface ManagerText {
   yourOrder: string;
   yourRequest: string;
   newOrder: (n: number) => string;
-  buyer: string;
-  /** Buyers are stored as «Покупатель 12»; the English feed shows «Buyer 12». */
-  alias: (alias: string) => string;
+  /** Buyers are numbered in the shared feed: «Покупатель 12», «Buyer 12». */
+  buyer: (n: number | null) => string;
   item: (name: string, qty: number, night: string) => string;
   paid: (total: string) => string;
   demo: string;
@@ -56,8 +54,7 @@ const TEXT: Record<Lang, ManagerText> = {
     yourOrder: "Ваш заказ",
     yourRequest: "Ваш запрос",
     newOrder: (n) => `Новый заказ №${n}`,
-    buyer: "Покупатель",
-    alias: (alias) => alias,
+    buyer: (n) => (n === null ? "Покупатель" : `Покупатель ${n}`),
     item: (name, qty, night) => `«${name}» × ${qty} · ночь ${night}`,
     paid: (total) => `Итого ${total} · оплата прошла `,
     demo: "(демо)",
@@ -81,8 +78,7 @@ const TEXT: Record<Lang, ManagerText> = {
     yourOrder: "Your order",
     yourRequest: "Your request",
     newOrder: (n) => `New order #${n}`,
-    buyer: "Buyer",
-    alias: (alias) => alias.replace(/^Покупатель(?=\s|$)/, "Buyer"),
+    buyer: (n) => (n === null ? "Buyer" : `Buyer ${n}`),
     item: (name, qty, night) => `“${name}” × ${qty} · night of ${night}`,
     paid: (total) => `Total ${total} · payment received `,
     demo: "(demo)",
@@ -111,25 +107,16 @@ function dayLabel(iso: string, lang: Lang): string {
   return date.toDateString() === today.toDateString() ? TEXT[lang].today : FORMAT[lang].day.format(date);
 }
 
-interface Item {
-  slug?: string;
-  name: string;
-  qty: number;
-  night: string;
-}
-
-/** A dream's name in the viewer's language; the feed stores the slug next to the Russian name. */
-const dreamName = (slug: unknown, stored: unknown, lang: Lang): string => (typeof slug === "string" && findDream(slug)?.name[lang]) || String(stored ?? "");
+type RequestEvent = Extract<FeedEvent, { type: "manager_called" }>;
 
 /**
- * The summary of a request in the viewer's language. Older events keep only a Russian `reason`;
- * a request written in another language shows a neutral line built from its topic.
+ * The summary of a request in the viewer's language. A request written only in the other
+ * language shows a neutral line built from its topic, so it never shows up untranslated.
  */
-function requestText(p: Record<string, unknown>, topic: ManagerTopic | undefined, orderNumber: number | null, lang: Lang): string {
-  const reasons = (p.reasons as RequestSummary | undefined) ?? (typeof p.reason === "string" ? { ru: p.reason } : {});
-  const own = reasons[lang];
-  if (own) return cleanSummary(own, lang);
-  if (topic) return topicLine(topic, lang, orderNumber);
+function requestText(event: RequestEvent, lang: Lang): string {
+  const own = event.summary[lang];
+  if (own) return own;
+  if (event.topic) return topicLine(event.topic, lang, event.orderNumber);
   return TEXT[lang].noSummary;
 }
 
@@ -268,30 +255,28 @@ function Message({
 }) {
   const t = TEXT[lang];
   const time = FORMAT[lang].time.format(new Date(event.createdAt));
-  const p = event.payload;
-  const alias = t.alias(String(p.alias ?? t.buyer));
 
-  if (event.type === "order_created" && event.orderNumber) {
-    const items = (p.items as Item[] | undefined) ?? [];
+  if (event.type === "order_created") {
     const action = status ? t.action[status] : undefined;
+    const orderNumber = event.orderNumber;
     return (
       <div className={styles.message} data-mine={event.mine || undefined}>
         <div className={styles.bubble}>
           {event.mine && <span className={styles.mine}>{t.yourOrder}</span>}
-          <b>{t.newOrder(event.orderNumber)}</b>
-          <span>{alias}</span>
-          {items.map((item) => (
-            <span key={item.slug ?? item.name}>{t.item(dreamName(item.slug, item.name, lang), item.qty, FORMAT[lang].night.format(new Date(`${item.night}T00:00:00Z`)))}</span>
+          <b>{t.newOrder(orderNumber)}</b>
+          <span>{t.buyer(event.buyer)}</span>
+          {event.items.map((item, i) => (
+            <span key={i}>{t.item(item.name[lang], item.qty, FORMAT[lang].night.format(new Date(`${item.night}T00:00:00Z`)))}</span>
           ))}
           <span>
-            {t.paid(String(p.total ?? ""))}
+            {t.paid(event.total)}
             <i>{t.demo}</i>
           </span>
           {status && <span className={styles.status}>{t.statusLine(t.status[status])}</span>}
           <time>{time}</time>
         </div>
         {action && status && (
-          <button type="button" className={styles.button} disabled={busy} onClick={() => onPress(event.orderNumber!, status)}>
+          <button type="button" className={styles.button} disabled={busy} onClick={() => onPress(orderNumber, status)}>
             {action}
           </button>
         )}
@@ -304,23 +289,23 @@ function Message({
       <div className={styles.message}>
         <div className={styles.bubble}>
           <b>{t.lowStock}</b>
-          <span>{t.left(dreamName(p.slug, p.name, lang), String(p.left))}</span>
+          <span>{t.left(event.dream[lang], String(event.left))}</span>
           <time>{time}</time>
         </div>
       </div>
     );
   }
 
-  // A neutral one-line summary with a fixed topic, cleaned on the server; cleaned again here
-  // for requests stored before topics existed.
-  const topic = MANAGER_TOPICS.find((x) => x === p.topic);
+  if (event.type !== "manager_called") return null;
+
+  // A neutral one-line summary with a fixed topic, cleaned on the server.
   return (
     <div className={styles.message} data-mine={event.mine || undefined}>
       <div className={styles.bubble}>
         {event.mine && <span className={styles.mine}>{t.yourRequest}</span>}
-        <b>{t.asksManager(alias)}</b>
-        {topic && <span className={styles.topic}>{t.topic(TOPIC_LABELS[lang][topic])}</span>}
-        <span>{requestText(p, topic, event.orderNumber, lang)}</span>
+        <b>{t.asksManager(t.buyer(event.buyer))}</b>
+        {event.topic && <span className={styles.topic}>{t.topic(TOPIC_LABELS[lang][event.topic])}</span>}
+        <span>{requestText(event, lang)}</span>
         <time>{time}</time>
       </div>
     </div>
