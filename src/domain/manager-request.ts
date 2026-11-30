@@ -26,8 +26,6 @@ export const TOPIC_LABELS: Record<Lang, Record<ManagerTopic, string>> = {
   },
 };
 
-export const TOPIC_LABEL = TOPIC_LABELS.ru;
-
 /**
  * The summary of a request in each language it was written in. Sonya writes in the buyer's
  * language; the shop's own requests (certificates, background activity) carry both.

@@ -63,6 +63,6 @@ const NOTICES: Record<Lang, Record<OrderStatus, (order: OrderNotice) => string>>
 };
 
 /** The message the buyer gets when their order is placed or moves on. */
-export function orderNotice(order: OrderNotice, lang: Lang = "ru"): string | null {
+export function orderNotice(order: OrderNotice, lang: Lang = "ru"): string {
   return NOTICES[lang][order.status](order);
 }

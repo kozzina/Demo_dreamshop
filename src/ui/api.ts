@@ -23,11 +23,17 @@ export const forgetSession = () => localStorage.removeItem(sessionKey());
 
 async function request<T>(method: string, url: string, body?: unknown): Promise<ApiResult<T>> {
   const session = storedSession();
-  const res = await fetch(url, {
-    method,
-    headers: { "content-type": "application/json", ...(session ? { "x-session-id": session } : {}) },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method,
+      headers: { "content-type": "application/json", ...(session ? { "x-session-id": session } : {}) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    // Offline or the connection dropped: a value like any other error, so the screen can say so.
+    return { ok: false, error: { error: "network" } };
+  }
   const data = await res.json().catch(() => ({ error: "network" }));
   return res.ok ? { ok: true, data: data as T } : { ok: false, error: data as ApiError };
 }

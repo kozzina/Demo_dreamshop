@@ -8,6 +8,7 @@ import { db } from "../db/client";
 import { aiUsage, chatMessages } from "../db/schema";
 import type { Session } from "../shop/sessions";
 import { systemBlocks } from "./prompt";
+import { textOf } from "./history";
 import { splitReply } from "./split";
 import { runTool, TOOLS } from "./tools";
 
@@ -113,11 +114,6 @@ async function loadHistory(sessionId: string): Promise<Anthropic.MessageParam[]>
   return start < 0 ? [] : history.slice(start);
 }
 
-const textOf = (content: Anthropic.ContentBlock[]) =>
-  content
-    .flatMap((b) => (b.type === "text" ? [b.text] : []))
-    .join("\n")
-    .trim();
 
 /**
  * One buyer message → Sonya's answer. Checks the limits, runs the tool loop on this buyer's

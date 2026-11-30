@@ -41,7 +41,6 @@ export function notifyBuyers(changes: OrderChange[]): void {
           },
           change.lang,
         );
-        if (!text) return;
         await sendMessage(change.telegramChatId!, text).catch((err: unknown) => console.error("[notify]", change.number, err));
       }),
     );
