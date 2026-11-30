@@ -1,0 +1,356 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`assistant tools > show the model the same definitions 1`] = `
+"{
+ "ru": [
+  {
+   "name": "search_products",
+   "description": "Подбор снов по описанию, настроению, поводу. Возвращает сны с ценой, наличием, возрастом и длительностью.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "query": {
+      "type": "string",
+      "maxLength": 300
+     }
+    },
+    "required": [
+     "query"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "get_product",
+   "description": "Всё о сне: цена, остаток, возраст, длительность.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "slug": {
+      "type": "string",
+      "description": "slug сна из каталога, например forest-cabin"
+     }
+    },
+    "required": [
+     "slug"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "add_to_cart",
+   "description": "Положить сон в корзину. Если ночь не указана — ближайшая.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "slug": {
+      "type": "string",
+      "description": "slug сна из каталога, например forest-cabin"
+     },
+     "qty": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "night": {
+      "type": "string",
+      "description": "Ночь доставки: today, tomorrow или YYYY-MM-DD"
+     }
+    },
+    "required": [
+     "slug",
+     "qty"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "update_cart",
+   "description": "Изменить сон в корзине: количество (qty = 0 убирает его) и/или ночь.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "slug": {
+      "type": "string",
+      "description": "slug сна из каталога, например forest-cabin"
+     },
+     "qty": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "night": {
+      "type": "string",
+      "description": "Ночь доставки: today, tomorrow или YYYY-MM-DD"
+     }
+    },
+    "required": [
+     "slug",
+     "qty"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "clear_cart",
+   "description": "Очистить корзину целиком.",
+   "input_schema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "get_cart",
+   "description": "Корзина и сумма.",
+   "input_schema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "place_order",
+   "description": "Оформить заказ из корзины. Только по явной просьбе покупателя.",
+   "input_schema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "get_my_orders",
+   "description": "Заказы этого покупателя: номера, статусы, суммы.",
+   "input_schema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "get_order_status",
+   "description": "Статус заказа покупателя по номеру. Чужие заказы не находятся.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "number": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "number"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "call_manager",
+   "description": "Позвать живого менеджера: претензия, отмена, перенос ночи, подарочный сертификат, вопрос вне базы знаний. Заявку видит менеджер в общей ленте демо.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "topic": {
+      "type": "string",
+      "enum": [
+       "question",
+       "cancel",
+       "reschedule",
+       "certificate",
+       "complaint",
+       "other"
+      ],
+      "description": "Тема заявки"
+     },
+     "summary": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500,
+      "description": "Одно нейтральное предложение для менеджера: что хочет покупатель, с номером заказа или номиналом, если есть. Без имён, контактов, цитат и оценок."
+     },
+     "order_number": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "topic",
+     "summary"
+    ],
+    "additionalProperties": false
+   }
+  }
+ ],
+ "en": [
+  {
+   "name": "search_products",
+   "description": "Find dreams by description, mood or occasion. Returns dreams with price, stock, age and length.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "query": {
+      "type": "string",
+      "maxLength": 300
+     }
+    },
+    "required": [
+     "query"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "get_product",
+   "description": "Everything about a dream: price, stock, age, length.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "slug": {
+      "type": "string",
+      "description": "slug of a catalog dream, e.g. forest-cabin"
+     }
+    },
+    "required": [
+     "slug"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "add_to_cart",
+   "description": "Add a dream to the cart. If no night is given, the nearest one.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "slug": {
+      "type": "string",
+      "description": "slug of a catalog dream, e.g. forest-cabin"
+     },
+     "qty": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "night": {
+      "type": "string",
+      "description": "Delivery night: today, tomorrow or YYYY-MM-DD"
+     }
+    },
+    "required": [
+     "slug",
+     "qty"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "update_cart",
+   "description": "Change a dream in the cart: quantity (qty = 0 removes it) and/or night.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "slug": {
+      "type": "string",
+      "description": "slug of a catalog dream, e.g. forest-cabin"
+     },
+     "qty": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "night": {
+      "type": "string",
+      "description": "Delivery night: today, tomorrow or YYYY-MM-DD"
+     }
+    },
+    "required": [
+     "slug",
+     "qty"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "clear_cart",
+   "description": "Empty the whole cart.",
+   "input_schema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "get_cart",
+   "description": "The cart and its total.",
+   "input_schema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "place_order",
+   "description": "Place an order from the cart. Only when the buyer explicitly asks.",
+   "input_schema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "get_my_orders",
+   "description": "This buyer's orders: numbers, statuses, totals.",
+   "input_schema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "get_order_status",
+   "description": "The status of the buyer's order by number. Other people's orders are not found.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "number": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "number"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "call_manager",
+   "description": "Get a human manager: a complaint, a cancellation, a change of night, a gift card, a question outside the knowledge base. The manager sees the request in the demo's shared feed.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "topic": {
+      "type": "string",
+      "enum": [
+       "question",
+       "cancel",
+       "reschedule",
+       "certificate",
+       "complaint",
+       "other"
+      ],
+      "description": "Request topic"
+     },
+     "summary": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500,
+      "description": "One neutral sentence in English for the manager: what the buyer wants, with the order number or the gift card amount if any. No names, contacts, quotes or judgments."
+     },
+     "order_number": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "topic",
+     "summary"
+    ],
+    "additionalProperties": false
+   }
+  }
+ ]
+}"
+`;

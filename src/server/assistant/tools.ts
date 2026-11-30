@@ -52,45 +52,59 @@ const DESCRIPTIONS = {
   },
 } satisfies Record<Lang, Record<string, string>>;
 
-function tools(lang: Lang): Anthropic.Tool[] {
+/**
+ * Tool inputs: one schema per tool, both for the model (as JSON Schema) and for checking what it
+ * sends. Descriptions are in the prompt's language; the rules are the same in both.
+ */
+function toolInputs(lang: Lang) {
   const d = DESCRIPTIONS[lang];
-  const slug = { type: "string", description: d.slug } as const;
-  const night = { type: "string", description: d.night } as const;
-  const none = { type: "object", properties: {}, additionalProperties: false } as const;
-  return [
-    { name: "search_products", description: d.search_products, input_schema: { type: "object", properties: { query: { type: "string" } }, required: ["query"], additionalProperties: false } },
-    { name: "get_product", description: d.get_product, input_schema: { type: "object", properties: { slug }, required: ["slug"], additionalProperties: false } },
-    { name: "add_to_cart", description: d.add_to_cart, input_schema: { type: "object", properties: { slug, qty: { type: "integer", minimum: 1 }, night }, required: ["slug", "qty"], additionalProperties: false } },
-    { name: "update_cart", description: d.update_cart, input_schema: { type: "object", properties: { slug, qty: { type: "integer", minimum: 0 }, night }, required: ["slug", "qty"], additionalProperties: false } },
-    { name: "clear_cart", description: d.clear_cart, input_schema: none },
-    { name: "get_cart", description: d.get_cart, input_schema: none },
-    { name: "place_order", description: d.place_order, input_schema: none },
-    { name: "get_my_orders", description: d.get_my_orders, input_schema: none },
-    { name: "get_order_status", description: d.get_order_status, input_schema: { type: "object", properties: { number: { type: "integer" } }, required: ["number"], additionalProperties: false } },
-    {
-      name: "call_manager",
-      description: d.call_manager,
-      input_schema: {
-        type: "object",
-        properties: {
-          topic: { type: "string", enum: [...MANAGER_TOPICS], description: d.topic },
-          summary: { type: "string", description: d.summary },
-          order_number: { type: "integer" },
-        },
-        required: ["topic", "summary"],
-        additionalProperties: false,
-      },
-    },
-  ];
+  const slug = z.string().describe(d.slug);
+  const night = z.string().describe(d.night).optional();
+  const none = z.strictObject({});
+  return {
+    search_products: z.strictObject({ query: z.string().max(300) }),
+    get_product: z.strictObject({ slug }),
+    add_to_cart: z.strictObject({ slug, qty: z.number().int().min(1), night }),
+    update_cart: z.strictObject({ slug, qty: z.number().int().min(0), night }),
+    clear_cart: none,
+    get_cart: none,
+    place_order: none,
+    get_my_orders: none,
+    get_order_status: z.strictObject({ number: z.number().int() }),
+    call_manager: z.strictObject({
+      topic: z.enum(MANAGER_TOPICS).describe(d.topic),
+      summary: z.string().min(1).max(500).describe(d.summary),
+      order_number: z.number().int().optional(),
+    }),
+  };
 }
 
-export const TOOLS: Record<Lang, Anthropic.Tool[]> = { ru: tools("ru"), en: tools("en") };
+type ToolInputs = ReturnType<typeof toolInputs>;
+type ToolName = keyof ToolInputs;
 
-const Slug = z.object({ slug: z.string() });
-const Line = z.object({ slug: z.string(), qty: z.number().int(), night: z.string().optional() });
-const Query = z.object({ query: z.string().max(300) });
-const Number_ = z.object({ number: z.number().int() });
-const Manager = z.object({ topic: z.enum(MANAGER_TOPICS), summary: z.string().min(1).max(500), order_number: z.number().int().optional() });
+const INPUTS: Record<Lang, ToolInputs> = { ru: toolInputs("ru"), en: toolInputs("en") };
+
+/** JSON Schema for the model, without zod's bookkeeping: the dialect tag and the safe-integer bounds of every integer. */
+function inputSchema(schema: z.ZodType): Anthropic.Tool.InputSchema {
+  const json = z.toJSONSchema(schema, {
+    override: ({ jsonSchema }) => {
+      if (jsonSchema.maximum === Number.MAX_SAFE_INTEGER) delete jsonSchema.maximum;
+      if (jsonSchema.minimum === Number.MIN_SAFE_INTEGER) delete jsonSchema.minimum;
+    },
+  });
+  delete json.$schema;
+  return json as Anthropic.Tool.InputSchema;
+}
+
+export const TOOLS: Record<Lang, Anthropic.Tool[]> = {
+  ru: (Object.keys(INPUTS.ru) as ToolName[]).map((name) => ({ name, description: DESCRIPTIONS.ru[name], input_schema: inputSchema(INPUTS.ru[name]) })),
+  en: (Object.keys(INPUTS.en) as ToolName[]).map((name) => ({ name, description: DESCRIPTIONS.en[name], input_schema: inputSchema(INPUTS.en[name]) })),
+};
+
+/** Checks a tool call against the schema the model was given. Extra fields are dropped, not refused. */
+export function parseToolInput<N extends ToolName>(name: N, input: unknown): z.infer<ToolInputs[N]> {
+  return (INPUTS.ru[name] as z.ZodObject).strip().parse(input) as z.infer<ToolInputs[N]>;
+}
 
 /** «today», «tomorrow» or a date; anything else goes to the server as is and fails its check. */
 function toNight(value: string | undefined): string | undefined {
@@ -140,13 +154,13 @@ const PIECES: Record<Lang, (n: number) => string> = { ru: (n) => `${n} шт.`, e
 export async function runTool(session: Session, name: string, input: unknown): Promise<ToolOutcome> {
   switch (name) {
     case "search_products": {
-      const { query } = Query.parse(input);
+      const { query } = parseToolInput("search_products", input);
       const stock = await sessionStock(session.id);
       const found = search(query);
       return { result: found.map((d) => dreamCard(d, stock[d.slug], session.lang)), trace: `search_products("${query}") · ${found.length}`, changed: false };
     }
     case "get_product": {
-      const { slug: s } = Slug.parse(input);
+      const { slug: s } = parseToolInput("get_product", input);
       const dream = findDream(s);
       if (!dream) return { result: failed("unknown_slug"), trace: `get_product(${s}) ✗`, changed: false };
       const stock = await sessionStock(session.id);
@@ -154,7 +168,7 @@ export async function runTool(session: Session, name: string, input: unknown): P
     }
     case "add_to_cart":
     case "update_cart": {
-      const line = Line.parse(input);
+      const line = parseToolInput(name, input);
       const run = name === "add_to_cart" ? addToCart : updateCartLine;
       const result = await run(session.id, line.slug, line.qty, toNight(line.night), session.lang);
       const mark = result.ok ? "✓" : `✗ ${result.error}`;
@@ -179,12 +193,12 @@ export async function runTool(session: Session, name: string, input: unknown): P
       return { result: orders.slice(0, 5).map((o) => ({ number: o.number, status: o.status, total: o.total })), trace: `get_my_orders() · ${orders.length}`, changed: false };
     }
     case "get_order_status": {
-      const { number } = Number_.parse(input);
+      const { number } = parseToolInput("get_order_status", input);
       const order = await getOrder(session, number);
       return { result: order ?? failed("not_found"), trace: `get_order_status(${number}) = ${order?.status ?? "not_found"}`, changed: false };
     }
     case "call_manager": {
-      const { topic, summary, order_number } = Manager.parse(input);
+      const { topic, summary, order_number } = parseToolInput("call_manager", input);
       // Link the event to an order only if it is this buyer's own order.
       const own = order_number !== undefined && (await getOrder(session, order_number)) !== null;
       await callManager(session, topic, { [session.lang]: summary }, own ? order_number : undefined);
