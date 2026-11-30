@@ -2,6 +2,7 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { today } from "@/domain/nights";
+import type { Lang } from "@/shared/lang";
 import { config } from "../config";
 import { db } from "../db/client";
 import { aiUsage, chatMessages } from "../db/schema";
@@ -24,11 +25,20 @@ const PRICE = { input: 0.1, output: 0.5, cacheWrite: 0.125, cacheRead: 0.01 };
  * Limit replies say plainly that this is a demo rule, not Sonya's choice:
  * the per-buyer message cap and the shared daily AI budget read differently.
  */
-export const limitReply = (messagesPerDay: number) =>
-  `Это демо, и в нём у меня лимит — ${messagesPerDay} сообщений в день на одного покупателя, чтобы AI не расходовался зря. На сегодня он закончился, завтра я снова на связи. А магазин работает и без меня: каталог, корзина и заказы — в мини-приложении.`;
-export const BUDGET_REPLY =
-  "Это демо, и у него дневной бюджет на AI для всех посетителей — на сегодня он закончился. Завтра я снова на связи, а магазин работает и без меня: всё можно оформить в мини-приложении.";
-export const FALLBACK_REPLY = "Что-то я задумалась и потеряла мысль. Напишите ещё раз через минуту — а магазин работает, всё есть в мини-приложении.";
+export const limitReply = (messagesPerDay: number, lang: Lang = "ru") =>
+  lang === "ru"
+    ? `Это демо, и в нём у меня лимит — ${messagesPerDay} сообщений в день на одного покупателя, чтобы AI не расходовался зря. На сегодня он закончился, завтра я снова на связи. А магазин работает и без меня: каталог, корзина и заказы — в мини-приложении.`
+    : `This is a demo, and I have a limit here: ${messagesPerDay} messages a day per buyer, so the AI isn’t used up for nothing. You’ve reached it for today; I’ll be back tomorrow. The shop works without me too: the catalog, cart and orders are all in the mini app.`;
+export const BUDGET_REPLY: Record<Lang, string> = {
+  ru: "Это демо, и у него дневной бюджет на AI для всех посетителей — на сегодня он закончился. Завтра я снова на связи, а магазин работает и без меня: всё можно оформить в мини-приложении.",
+  en: "This is a demo with a daily AI budget for all visitors, and it’s used up for today. I’ll be back tomorrow, and the shop works without me: you can order everything in the mini app.",
+};
+export const FALLBACK_REPLY: Record<Lang, string> = {
+  ru: "Что-то я задумалась и потеряла мысль. Напишите ещё раз через минуту — а магазин работает, всё есть в мини-приложении.",
+  en: "Sorry, I lost my train of thought. Please write again in a minute; meanwhile the shop works as usual, everything is in the mini app.",
+};
+/** The last line of the «под капотом» trace. */
+const DONE: Record<Lang, string> = { ru: "ответ готов", en: "reply ready" };
 
 export interface AssistantReply {
   /** One or two chat messages, like a person would send. */
@@ -89,12 +99,13 @@ const textOf = (content: Anthropic.ContentBlock[]) =>
  * human fallback and the shop keeps working without the assistant.
  */
 export async function askAssistant(session: Session, text: string): Promise<AssistantReply> {
+  const { lang } = session;
   const usage = await usageToday(session.id);
   if (usage.messages >= config.assistant.messagesPerDay) {
-    return { messages: [limitReply(config.assistant.messagesPerDay)], trace: [], changed: false, fallback: "limit" };
+    return { messages: [limitReply(config.assistant.messagesPerDay, lang)], trace: [], changed: false, fallback: "limit" };
   }
   if (usage.costUsd >= config.assistant.dailyBudgetUsd) {
-    return { messages: [BUDGET_REPLY], trace: [], changed: false, fallback: "limit" };
+    return { messages: [BUDGET_REPLY[lang]], trace: [], changed: false, fallback: "limit" };
   }
 
   const turn: Anthropic.MessageParam[] = [{ role: "user", content: text.slice(0, 2000) }];
@@ -110,8 +121,8 @@ export async function askAssistant(session: Session, text: string): Promise<Assi
         max_tokens: MAX_OUTPUT_TOKENS,
         // Chat latency matters more than deliberation here; the shop rules are enforced by the tools.
         thinking: { type: "disabled" },
-        system: systemBlocks(today()),
-        tools: TOOLS,
+        system: systemBlocks(today(), lang),
+        tools: TOOLS[lang],
         messages: [...history, ...turn],
       });
       cost += costOf(response.usage);
@@ -124,9 +135,9 @@ export async function askAssistant(session: Session, text: string): Promise<Assi
         await db().insert(chatMessages).values(turn.map((m) => ({ sessionId: session.id, role: m.role === "assistant" ? ("assistant" as const) : ("user" as const), content: m.content })));
         await recordUsage(session.id, cost);
         // The model name stays private: the trace shows what was done and what it cost.
-        trace.push(`ответ готов · $${cost.toFixed(4)}`);
+        trace.push(`${DONE[lang]} · $${cost.toFixed(4)}`);
         const answer = textOf(response.content);
-        return { messages: answer ? splitReply(answer) : [FALLBACK_REPLY], trace, changed };
+        return { messages: answer ? splitReply(answer) : [FALLBACK_REPLY[lang]], trace, changed };
       }
 
       const results: Anthropic.ToolResultBlockParam[] = [];
@@ -148,5 +159,5 @@ export async function askAssistant(session: Session, text: string): Promise<Assi
     console.error("[assistant]", err instanceof Anthropic.APIError ? `${err.status} ${err.name}` : err);
     if (cost > 0) await recordUsage(session.id, cost).catch(() => {});
   }
-  return { messages: [FALLBACK_REPLY], trace, changed, fallback: "error" };
+  return { messages: [FALLBACK_REPLY[lang]], trace, changed, fallback: "error" };
 }

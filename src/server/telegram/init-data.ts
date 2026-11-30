@@ -1,6 +1,7 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { fail, ok, type Result } from "@/domain/result";
+import { langFromTelegram, type Lang } from "@/shared/lang";
 
 /** Signed launch data older than this is refused, so a leaked string does not work forever. */
 export const INIT_DATA_MAX_AGE_SECONDS = 24 * 3600;
@@ -8,7 +9,7 @@ export const INIT_DATA_MAX_AGE_SECONDS = 24 * 3600;
 export interface TelegramBuyer {
   /** In a private chat with the bot the chat id equals the user id. */
   chatId: number;
-  lang: "ru" | "en";
+  lang: Lang;
 }
 
 type InitDataError = "bad_signature" | "expired" | "no_user";
@@ -39,7 +40,7 @@ export function verifyInitData(raw: string, botToken: string, now = new Date()):
 
   const user = parseUser(params.get("user"));
   if (!user) return fail("no_user");
-  return ok({ chatId: user.id, lang: user.language_code?.startsWith("ru") === false ? "en" : "ru" });
+  return ok({ chatId: user.id, lang: langFromTelegram(user.language_code) });
 }
 
 function parseUser(raw: string | null): { id: number; language_code?: string } | null {

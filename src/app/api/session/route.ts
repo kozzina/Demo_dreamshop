@@ -22,9 +22,9 @@ export async function POST(req: Request) {
     const buyer = verifyInitData(body.initData, config.telegram.botToken());
     if (!buyer.ok) return error(buyer.error, 401);
     const session = await telegramSession(buyer.value.chatId, buyer.value.lang);
-    return json({ id: session.id, alias: session.alias });
+    return json({ id: session.id, alias: session.alias, lang: session.lang });
   }
 
   const session = await createSession("web", body.lang);
-  return json({ id: session.id, alias: session.alias }, 201);
+  return json({ id: session.id, alias: session.alias, lang: session.lang }, 201);
 }

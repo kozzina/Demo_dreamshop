@@ -25,9 +25,27 @@ await call("setWebhook", {
   allowed_updates: ["message"],
   drop_pending_updates: true,
 });
+// The default menu button opens the Russian shop; the bot gives English speakers their own
+// button in their chat on /start, and the mini app moves an English session to /en/app.
 await call("setChatMenuButton", { menu_button: { type: "web_app", text: "Магазин", web_app: { url: `${appUrl}/app` } } });
-await call("setMyCommands", { commands: [{ command: "start", description: "Начать сначала" }] });
-await call("setMyShortDescription", { short_description: "Демо магазина с мини-приложением и AI-ассистентом. Товары вымышленные." });
-await call("setMyDescription", {
-  description: "Демо интернет-магазина с мини-приложением и AI-ассистентом. Товары вымышленные, деньги не списываются.",
-});
+
+// Profile texts: Russian for Russian-language Telegram clients, English for everyone else —
+// the same rule the shop uses to pick a buyer's language (src/shared/lang.ts).
+const PROFILE = {
+  ru: {
+    start: "Начать сначала",
+    short: "Демо магазина с мини-приложением и AI-ассистентом. Товары вымышленные.",
+    long: "Демо интернет-магазина с мини-приложением и AI-ассистентом. Товары вымышленные, деньги не списываются.",
+  },
+  en: {
+    start: "Start over",
+    short: "A demo shop with a mini app and an AI assistant. The products are fictional.",
+    long: "A demo online shop with a mini app and an AI assistant. The products are fictional and no money is charged.",
+  },
+};
+for (const [lang, text] of [["ru", PROFILE.ru], ["", PROFILE.en]]) {
+  const language_code = lang || undefined;
+  await call("setMyCommands", { commands: [{ command: "start", description: text.start }], language_code });
+  await call("setMyShortDescription", { short_description: text.short, language_code });
+  await call("setMyDescription", { description: text.long, language_code });
+}

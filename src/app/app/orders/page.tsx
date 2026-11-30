@@ -12,8 +12,8 @@ import { EmptyState } from "@/ui/components/EmptyState";
 import { SkeletonCards } from "@/ui/components/Skeleton";
 import { Icon } from "@/ui/components/Icon";
 import { TopBar } from "@/ui/components/TopBar";
-import { STATUS_NOTE } from "@/ui/content";
-import { nightLabel, STATUS_LABEL } from "@/ui/format";
+import { nightLabel, STATUS_LABELS } from "@/ui/format";
+import { useContent, useHref, useLang, useText } from "@/ui/lang";
 import { useAssistant } from "@/ui/assistant";
 import styles from "./orders.module.css";
 
@@ -32,6 +32,8 @@ function Orders() {
   const placed = Number(useSearchParams().get("placed"));
   const [orders, setOrders] = useState<OrderView[] | null>(null);
   const { openAssistant } = useAssistant();
+  const t = useText().orders;
+  const { toCatalog } = useText();
 
   useEffect(() => {
     let alive = true;
@@ -47,12 +49,12 @@ function Orders() {
     };
   }, []);
 
-  const bar = <TopBar title="Мои заказы" />;
+  const bar = <TopBar title={t.title} />;
   if (orders === null) {
     return (
       <>
         {bar}
-        <SkeletonCards count={2} lines={2} label="Загружаем заказы…" />
+        <SkeletonCards count={2} lines={2} label={t.loading} />
       </>
     );
   }
@@ -60,7 +62,7 @@ function Orders() {
     return (
       <>
         {bar}
-        <EmptyState icon="receipt" title="Заказов пока нет" text="Оформленные сны и их статусы появятся здесь." action={{ href: "/app", label: "В каталог" }} />
+        <EmptyState icon="receipt" title={t.empty} text={t.emptyText} action={{ href: "/app", label: toCatalog }} />
       </>
     );
   }
@@ -73,8 +75,8 @@ function Orders() {
           <span className={styles.successIcon}>
             <Icon name="check" size={30} />
           </span>
-          <h2>Заказ №{placed} оформлен</h2>
-          <p>Статус меняется сам — следите здесь или в{"\u00a0"}чате с{"\u00a0"}ботом.</p>
+          <h2>{t.placed(placed)}</h2>
+          <p>{t.placedText}</p>
         </section>
       )}
       <ul className={`${styles.list} appear`}>
@@ -84,7 +86,7 @@ function Orders() {
       </ul>
       <button type="button" className={styles.ask} onClick={openAssistant}>
         <Icon name="sparkle" size={18} />
-        Вопрос по заказу? Спросите Соню
+        {t.ask}
       </button>
     </>
   );
@@ -95,29 +97,35 @@ function OrderCard({ order, highlight }: { order: OrderView; highlight: boolean 
   const step = ORDER_STATUSES.indexOf(order.status as (typeof ORDER_STATUSES)[number]);
   const progress = step < 0 ? 0 : step / (ORDER_STATUSES.length - 1);
   const next = ORDER_STATUSES[step + 1];
+  const lang = useLang();
+  const t = useText().orders;
+  const { total } = useText();
+  const { statusNote } = useContent();
+  const href = useHref();
+  const label = STATUS_LABELS[lang];
 
   return (
     <li className={styles.order} data-highlight={highlight || undefined}>
       <div className={styles.head}>
-        <b>Заказ №{order.number}</b>
+        <b>{t.order(order.number)}</b>
         <span className={styles.status} data-status={order.status}>
-          {STATUS_LABEL[order.status]}
+          {label[order.status]}
         </span>
       </div>
 
       {!cancelled && (
-        <ol className={styles.steps} style={{ "--progress": progress } as CSSProperties} aria-label={`Статус: ${STATUS_LABEL[order.status]}`}>
+        <ol className={styles.steps} style={{ "--progress": progress } as CSSProperties} aria-label={t.statusLabel(label[order.status])}>
           {ORDER_STATUSES.map((status, i) => (
             <li key={status} data-done={i <= step || undefined} aria-current={i === step ? "step" : undefined}>
               <span className={styles.dot} aria-hidden />
-              <span className="visually-hidden">{STATUS_LABEL[status]}</span>
+              <span className="visually-hidden">{label[status]}</span>
             </li>
           ))}
         </ol>
       )}
       <p className={styles.note}>
-        {STATUS_NOTE[order.status]}
-        {!cancelled && next && <span> Дальше: {STATUS_LABEL[next].toLowerCase()}.</span>}
+        {statusNote[order.status]}
+        {!cancelled && next && <span>{t.nextStep(label[next])}</span>}
       </p>
 
       <ul className={styles.items}>
@@ -131,18 +139,18 @@ function OrderCard({ order, highlight }: { order: OrderView; highlight: boolean 
                 {item.name}
                 {item.qty > 1 && ` × ${item.qty}`}
               </span>
-              <span className={styles.itemNight}>{nightLabel(item.night)}</span>
+              <span className={styles.itemNight}>{nightLabel(item.night, lang)}</span>
             </span>
           </li>
         ))}
       </ul>
       <div className={styles.total}>
-        <span>Итого</span>
+        <span>{total}</span>
         <b>{order.total}</b>
       </div>
       {order.status === "delivered" && (
-        <Link href="/app" className={styles.again}>
-          Заказать ещё
+        <Link href={href("/app")} className={styles.again}>
+          {t.again}
         </Link>
       )}
     </li>

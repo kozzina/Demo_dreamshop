@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanSummary, SUMMARY_MAX } from "./manager-request";
+import { cleanSummary, SUMMARY_MAX, topicLine } from "./manager-request";
 
 describe("manager request summary for the shared feed", () => {
   it("keeps a plain summary and order numbers", () => {
@@ -18,5 +18,17 @@ describe("manager request summary for the shared feed", () => {
     const clean = cleanSummary("слово ".repeat(60));
     expect(clean.length).toBeLessThanOrEqual(SUMMARY_MAX);
     expect(clean.endsWith("…")).toBe(true);
+  });
+
+  it("masks contacts in the language of the summary", () => {
+    expect(cleanSummary("Call me at +1 (415) 555-0134", "en")).toBe("Call me at [number]");
+  });
+});
+
+describe("a request shown in a feed of another language", () => {
+  it("falls back to a neutral line by topic, with the order number", () => {
+    expect(topicLine("cancel", "en", 1047)).toBe("Wants to cancel an order (#1047)");
+    expect(topicLine("cancel", "ru", 1047)).toBe("Хочет отменить заказ №1047");
+    expect(topicLine("certificate", "en", null)).toBe("Asks for a gift card");
   });
 });

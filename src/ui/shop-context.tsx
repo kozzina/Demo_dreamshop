@@ -2,7 +2,8 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { ApiError, CartView, CatalogItem } from "@/shared/contract";
-import { api, forgetSession, storedSession, storeSession, type ApiResult } from "./api";
+import { localePath, routeOf, type Lang } from "@/shared/lang";
+import { api, forgetSession, setApiLang, storedSession, storeSession, type ApiResult } from "./api";
 import { loadTelegram, telegramInitData } from "./telegram";
 
 interface Shop {
@@ -21,25 +22,39 @@ const ShopContext = createContext<Shop | null>(null);
 /**
  * One buyer session for the whole mini app. Inside Telegram the server hands out the session of
  * this chat on every launch (shared with the bot chat); on the site it lives in localStorage for a day.
+ * Returns the language of a Telegram session, which may differ from the route the app was opened at.
  */
-async function ensureSession(): Promise<void> {
+async function ensureSession(): Promise<Lang | null> {
   await loadTelegram();
   const initData = telegramInitData();
   if (initData) {
     const session = await api.createSession(initData);
-    if (session.ok) storeSession(session.data.id);
-    return;
+    if (!session.ok) return null;
+    storeSession(session.data.id);
+    return session.data.lang;
   }
   if (storedSession()) {
     const check = await api.cart();
-    if (check.ok) return;
+    if (check.ok) return null;
     forgetSession();
   }
   const created = await api.createSession();
   if (created.ok) storeSession(created.data.id);
+  return null;
 }
 
-export function ShopProvider({ children }: { children: ReactNode }) {
+/**
+ * The bot's menu button opens the Russian address for everyone; a Telegram buyer with an English
+ * session is moved to the English shop. Launch data survives the reload (the SDK keeps a copy).
+ */
+function switchLanguage(to: Lang): void {
+  const { pathname, search, hash } = window.location;
+  window.location.replace(localePath(to, routeOf(pathname)) + search + hash);
+}
+
+export function ShopProvider({ lang, children }: { lang: Lang; children: ReactNode }) {
+  // Before any child effect sends a request: children's effects run before this component's.
+  setApiLang(lang);
   const [ready, setReady] = useState(false);
   const [catalog, setCatalog] = useState<CatalogItem[]>([]);
   const [cart, setCart] = useState<CartView>(EMPTY_CART);
@@ -52,9 +67,12 @@ export function ShopProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     ensureSession()
-      .then(refresh)
-      .finally(() => setReady(true));
-  }, [refresh]);
+      .then((sessionLang) => {
+        if (sessionLang && sessionLang !== lang) return switchLanguage(sessionLang);
+        return refresh().finally(() => setReady(true));
+      })
+      .catch(() => setReady(true));
+  }, [lang, refresh]);
 
   const changeCart = useCallback(
     async (action: () => Promise<ApiResult<CartView>>) => {

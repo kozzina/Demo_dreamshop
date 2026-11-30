@@ -3,14 +3,15 @@ import { and, desc, eq, inArray, lt, sql } from "drizzle-orm";
 import { cartTotal, describeCart, type Cart } from "@/domain/cart";
 import { findDream, type DreamSlug } from "@/domain/catalog";
 import { cents, formatUsd } from "@/domain/money";
-import { cleanSummary, type ManagerTopic } from "@/domain/manager-request";
+import { cleanSummary, type ManagerTopic, type RequestSummary } from "@/domain/manager-request";
 import { advance, nextStatus, type OrderStatus } from "@/domain/order";
 import { fail, ok } from "@/domain/result";
 import { db, type Tx } from "../db/client";
-import { cartLines, events, orderItems, orders } from "../db/schema";
+import { cartLines, events, orderItems, orders, sessions } from "../db/schema";
 import { notifyBuyers } from "../telegram/notify";
 import { loadCart, sessionStock } from "./cart";
 import type { CartItem, OrderView } from "@/shared/contract";
+import type { Lang } from "@/shared/lang";
 import type { Session } from "./sessions";
 
 /** If nobody presses a button in the manager feed, an order moves on by itself after this delay. */
@@ -35,6 +36,7 @@ export async function recordOrder(tx: Tx, owner: OrderOwner, cart: Cart, stockAf
   await tx.insert(orderItems).values(
     cart.map((line) => ({ orderNumber: order.number, slug: line.slug, qty: line.qty, night: line.night, priceCents: findDream(line.slug)!.price })),
   );
+  // The feed stores Russian names as before; the manager phone shows names by slug in its own language.
   const view = describeCart(cart);
   await tx.insert(events).values([
     { orderNumber: order.number, type: "order_created", payload: { alias: owner.alias, items: view.items, total: view.total } },
@@ -62,7 +64,7 @@ export async function placeOrder(session: Session) {
     if (short) return fail("not_enough_stock" as const, { slug: short.slug, available: stock[short.slug] });
 
     const qtyOf = (slug: DreamSlug) => cart.find((line) => line.slug === slug)?.qty ?? 0;
-    const { order, view, total } = await recordOrder(
+    const { order, total } = await recordOrder(
       tx,
       { sessionId: session.id, channel: session.channel, alias: session.alias, telegramChatId: session.telegramChatId },
       cart,
@@ -70,13 +72,14 @@ export async function placeOrder(session: Session) {
     );
     await tx.delete(cartLines).where(eq(cartLines.sessionId, session.id));
 
-    return ok({ number: order.number, status: order.status, total: formatUsd(total), items: view.items, createdAt: order.createdAt.toISOString() } satisfies OrderView);
+    const items = describeCart(cart, session.lang).items;
+    return ok({ number: order.number, status: order.status, total: formatUsd(total), items, createdAt: order.createdAt.toISOString() } satisfies OrderView);
   });
-  if (result.ok) notifyBuyers([{ ...result.value, telegramChatId: session.telegramChatId }]);
+  if (result.ok) notifyBuyers([{ ...result.value, telegramChatId: session.telegramChatId, lang: session.lang }]);
   return result;
 }
 
-async function viewsOf(rows: (typeof orders.$inferSelect)[]): Promise<OrderView[]> {
+async function viewsOf(rows: (typeof orders.$inferSelect)[], lang: Lang): Promise<OrderView[]> {
   if (rows.length === 0) return [];
   const items = await db().select().from(orderItems).where(inArray(orderItems.orderNumber, rows.map((r) => r.number)));
   return rows.map((row) => ({
@@ -86,20 +89,20 @@ async function viewsOf(rows: (typeof orders.$inferSelect)[]): Promise<OrderView[
     createdAt: row.createdAt.toISOString(),
     items: items
       .filter((item) => item.orderNumber === row.number)
-      .map((item): CartItem => ({ slug: item.slug as DreamSlug, name: findDream(item.slug)?.name.ru ?? item.slug, qty: item.qty, night: item.night, price: formatUsd(cents(item.priceCents)) })),
+      .map((item): CartItem => ({ slug: item.slug as DreamSlug, name: findDream(item.slug)?.name[lang] ?? item.slug, qty: item.qty, night: item.night, price: formatUsd(cents(item.priceCents)) })),
   }));
 }
 
-export async function listOrders(sessionId: string): Promise<OrderView[]> {
+export async function listOrders(session: Pick<Session, "id" | "lang">): Promise<OrderView[]> {
   await advanceStaleOrders();
-  return viewsOf(await db().select().from(orders).where(eq(orders.sessionId, sessionId)).orderBy(desc(orders.number)));
+  return viewsOf(await db().select().from(orders).where(eq(orders.sessionId, session.id)).orderBy(desc(orders.number)), session.lang);
 }
 
 /** A buyer only ever sees their own orders: someone else's number answers "not found". */
-export async function getOrder(sessionId: string, number: number): Promise<OrderView | null> {
+export async function getOrder(session: Pick<Session, "id" | "lang">, number: number): Promise<OrderView | null> {
   await advanceStaleOrders();
-  const rows = await db().select().from(orders).where(and(eq(orders.sessionId, sessionId), eq(orders.number, number)));
-  return (await viewsOf(rows))[0] ?? null;
+  const rows = await db().select().from(orders).where(and(eq(orders.sessionId, session.id), eq(orders.number, number)));
+  return (await viewsOf(rows, session.lang))[0] ?? null;
 }
 
 /**
@@ -114,7 +117,9 @@ export async function advanceOrder(number: number, target: OrderStatus, by: "man
     if (!result.ok) return result;
     await tx.update(orders).set({ status: result.value, statusChangedAt: new Date() }).where(eq(orders.number, number));
     await tx.insert(events).values({ orderNumber: number, type: "status_changed", payload: { from: row.status, to: result.value, by } });
-    return ok({ number, status: result.value, total: formatUsd(cents(row.totalCents)), telegramChatId: row.telegramChatId });
+    // Only a Telegram buyer gets a message, in the language of their sandbox (Russian if it has expired).
+    const [owner] = row.telegramChatId && row.sessionId ? await tx.select({ lang: sessions.lang }).from(sessions).where(eq(sessions.id, row.sessionId)) : [];
+    return ok({ number, status: result.value, total: formatUsd(cents(row.totalCents)), telegramChatId: row.telegramChatId, lang: owner?.lang ?? "ru" });
   });
   if (result.ok) notifyBuyers([result.value]);
   return result;
@@ -140,10 +145,20 @@ export async function advanceStaleOrders(): Promise<void> {
 /**
  * The assistant or the buyer asks for a human: a feed event every demo visitor sees, so it
  * carries a fixed topic and a cleaned one-line summary, never the buyer's raw words.
+ * The summary is kept per language; `reason` stays the Russian one, as in older events.
  */
-export async function callManager(session: Session, topic: ManagerTopic, summary: string, orderNumber?: number) {
+export async function callManager(session: Session, topic: ManagerTopic, summary: RequestSummary, orderNumber?: number) {
   await db()
     .insert(events)
-    .values({ orderNumber: orderNumber ?? null, type: "manager_called", payload: { alias: session.alias, topic, reason: cleanSummary(summary) } });
+    .values({ orderNumber: orderNumber ?? null, type: "manager_called", payload: requestPayload(session.alias, topic, summary) });
   return ok({ called: true });
+}
+
+export function requestPayload(alias: string, topic: ManagerTopic, summary: RequestSummary) {
+  const reasons: RequestSummary = {};
+  for (const lang of ["ru", "en"] as const) {
+    const text = summary[lang];
+    if (text) reasons[lang] = cleanSummary(text, lang);
+  }
+  return { alias, topic, reasons, ...(reasons.ru ? { reason: reasons.ru } : {}) };
 }

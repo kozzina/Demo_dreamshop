@@ -6,6 +6,7 @@ import type { Cents } from "@/domain/money";
 import { api } from "@/ui/api";
 import { Icon } from "@/ui/components/Icon";
 import { errorMessage, typo } from "@/ui/format";
+import { useLang, useText } from "@/ui/lang";
 import { useShop } from "@/ui/shop-context";
 import { haptic } from "@/ui/telegram";
 import styles from "./gift.module.css";
@@ -20,23 +21,25 @@ export function GiftCertificate() {
   const { ready } = useShop();
   const [amount, setAmount] = useState<Cents>(CERTIFICATE_AMOUNTS[1]);
   const [state, setState] = useState<State>({ kind: "idle" });
+  const lang = useLang();
+  const t = useText().gift;
 
   async function send() {
     setState({ kind: "busy" });
     const result = await api.requestCertificate(amount);
     haptic(result.ok ? "success" : "error");
-    setState(result.ok ? { kind: "sent", amount: faceValue(amount) } : { kind: "error", text: errorMessage(result.error) });
+    setState(result.ok ? { kind: "sent", amount: faceValue(amount) } : { kind: "error", text: errorMessage(result.error, lang) });
   }
 
   return (
     <section id="gift" className={styles.gift} aria-labelledby="gift-title">
       <span className={styles.ribbon} aria-hidden />
-      <p className={styles.eyebrow}>В подарок</p>
-      <h2 id="gift-title">Подарочный сертификат</h2>
-      <p className={styles.text}>{typo(`Получатель сам выберет сон и ночь. Действует ${CERTIFICATE_VALID_MONTHS} месяцев, оформляет менеджер.`)}</p>
+      <p className={styles.eyebrow}>{t.eyebrow}</p>
+      <h2 id="gift-title">{t.title}</h2>
+      <p className={styles.text}>{typo(t.text(CERTIFICATE_VALID_MONTHS), lang)}</p>
 
       <fieldset className={styles.amounts} disabled={state.kind === "busy"}>
-        <legend className="visually-hidden">Номинал</legend>
+        <legend className="visually-hidden">{t.faceValue}</legend>
         {CERTIFICATE_AMOUNTS.map((value) => (
           <label key={value} className={styles.amount}>
             <input type="radio" name="certificate" checked={amount === value} onChange={() => setAmount(value)} />
@@ -48,11 +51,11 @@ export function GiftCertificate() {
       {state.kind === "sent" ? (
         <p className={styles.sent} role="status">
           <Icon name="check" size={20} />
-          <span>{typo(`Заявка на ${state.amount} у менеджера — она уже в его ленте.`)}</span>
+          <span>{typo(t.sent(state.amount), lang)}</span>
         </p>
       ) : (
         <button type="button" className={styles.send} disabled={!ready || state.kind === "busy"} onClick={send}>
-          {state.kind === "busy" ? "Отправляем…" : "Оформить сертификат"}
+          {state.kind === "busy" ? t.sending : t.send}
         </button>
       )}
       {state.kind === "error" && (
@@ -60,7 +63,7 @@ export function GiftCertificate() {
           {state.text}
         </p>
       )}
-      <p className={styles.note}>Также любой сон или набор можно подарить: открытка с тизером сна бесплатно.</p>
+      <p className={styles.note}>{t.note}</p>
     </section>
   );
 }

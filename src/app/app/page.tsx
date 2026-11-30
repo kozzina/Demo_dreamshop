@@ -6,7 +6,7 @@ import { CatalogHome } from "./CatalogHome";
 export default function CatalogPage() {
   return (
     <Suspense>
-      <CatalogHome blurbs={dreamBlurbs()} />
+      <CatalogHome blurbs={dreamBlurbs("ru")} />
     </Suspense>
   );
 }

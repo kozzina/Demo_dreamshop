@@ -3,6 +3,7 @@ import { inArray } from "drizzle-orm";
 import { after } from "next/server";
 import { findDream } from "@/domain/catalog";
 import type { OrderStatus } from "@/domain/order";
+import type { Lang } from "@/shared/lang";
 import { db } from "../db/client";
 import { orderItems } from "../db/schema";
 import { sendMessage } from "./bot-api";
@@ -13,6 +14,8 @@ export interface OrderChange {
   status: OrderStatus;
   total: string;
   telegramChatId: number | null;
+  /** The buyer's language: the message and the dream names follow it. */
+  lang: Lang;
 }
 
 /**
@@ -29,12 +32,15 @@ export function notifyBuyers(changes: OrderChange[]): void {
       .where(inArray(orderItems.orderNumber, toTelegram.map((change) => change.number)));
     await Promise.all(
       toTelegram.map(async (change) => {
-        const text = orderNotice({
-          ...change,
-          items: items
-            .filter((item) => item.orderNumber === change.number)
-            .map((item) => ({ name: findDream(item.slug)?.name.ru ?? item.slug, night: item.night })),
-        });
+        const text = orderNotice(
+          {
+            ...change,
+            items: items
+              .filter((item) => item.orderNumber === change.number)
+              .map((item) => ({ name: findDream(item.slug)?.name[change.lang] ?? item.slug, night: item.night })),
+          },
+          change.lang,
+        );
         if (!text) return;
         await sendMessage(change.telegramChatId!, text).catch((err: unknown) => console.error("[notify]", change.number, err));
       }),

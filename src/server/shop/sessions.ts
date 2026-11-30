@@ -1,10 +1,11 @@
 import "server-only";
 import { and, desc, eq, gt, sql } from "drizzle-orm";
 import { db } from "../db/client";
+import type { Lang } from "@/shared/lang";
 import { sessions } from "../db/schema";
 
 export type Channel = "web" | "telegram";
-export type Lang = "ru" | "en";
+export type { Lang };
 
 /** Sessions live a day: long enough to try the demo, short enough to keep nothing for long. */
 export const SESSION_TTL_HOURS = 24;

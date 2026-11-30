@@ -6,6 +6,6 @@ export async function GET(req: Request, ctx: RouteContext<"/api/orders/[number]"
   if (isResponse(session)) return session;
   const number = Number((await ctx.params).number);
   if (!Number.isInteger(number)) return error("bad_request", 400);
-  const order = await getOrder(session.id, number);
+  const order = await getOrder(session, number);
   return order ? json(order) : error("not_found", 404);
 }

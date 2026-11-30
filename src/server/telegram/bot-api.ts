@@ -9,6 +9,7 @@ interface Methods {
   sendMessage: { chat_id: number; text: string; reply_markup?: { inline_keyboard: InlineButton[][] } };
   sendChatAction: { chat_id: number; action: "typing" };
   answerCallbackQuery: { callback_query_id: string };
+  setChatMenuButton: { chat_id: number; menu_button: { type: "web_app"; text: string; web_app: { url: string } } };
 }
 
 export class BotApiError extends Error {}

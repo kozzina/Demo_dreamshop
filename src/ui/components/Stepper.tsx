@@ -1,3 +1,6 @@
+"use client";
+
+import { useText } from "../lang";
 import { Icon } from "./Icon";
 import styles from "./Stepper.module.css";
 
@@ -18,13 +21,14 @@ export function Stepper({
   removeAtMin?: boolean;
 }) {
   const removes = removeAtMin && value <= min;
+  const t = useText().stepper;
   return (
     <div className={styles.stepper} role="group" aria-label={label}>
-      <button type="button" aria-label={removes ? "Убрать" : "Меньше"} disabled={value <= min && !removeAtMin} onClick={() => onChange(value - 1)}>
+      <button type="button" aria-label={removes ? t.remove : t.less} disabled={value <= min && !removeAtMin} onClick={() => onChange(value - 1)}>
         <Icon name={removes ? "close" : "minus"} size={18} />
       </button>
       <output aria-live="polite">{value}</output>
-      <button type="button" aria-label="Больше" disabled={value >= max} onClick={() => onChange(value + 1)}>
+      <button type="button" aria-label={t.more} disabled={value >= max} onClick={() => onChange(value + 1)}>
         <Icon name="plus" size={18} />
       </button>
     </div>

@@ -1,14 +1,25 @@
 import type { OrderStatus } from "@/domain/order";
+import type { Lang } from "@/shared/lang";
 import type { ApiError, CartView, CatalogItem, ChatLine, ChatReply, FeedEvent, ManagerStats, OrderView } from "@/shared/contract";
 
 /** Typed client for the shop API. Errors come back as values, not exceptions: the UI shows them. */
 export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: ApiError };
 
-const SESSION_KEY = "dream-shop:session";
+/**
+ * Each language has its own sandbox on the site: the Russian and the English case pages embed
+ * the same origin, so they share localStorage. The Russian key keeps its original name.
+ * The page sets the language once (`setApiLang`) before the first request; a document only
+ * ever shows one language.
+ */
+let lang: Lang = "ru";
+export const setApiLang = (next: Lang) => {
+  lang = next;
+};
+const sessionKey = () => (lang === "ru" ? "dream-shop:session" : `dream-shop:session:${lang}`);
 
-export const storedSession = (): string | null => (typeof window === "undefined" ? null : localStorage.getItem(SESSION_KEY));
-export const storeSession = (id: string) => localStorage.setItem(SESSION_KEY, id);
-export const forgetSession = () => localStorage.removeItem(SESSION_KEY);
+export const storedSession = (): string | null => (typeof window === "undefined" ? null : localStorage.getItem(sessionKey()));
+export const storeSession = (id: string) => localStorage.setItem(sessionKey(), id);
+export const forgetSession = () => localStorage.removeItem(sessionKey());
 
 async function request<T>(method: string, url: string, body?: unknown): Promise<ApiResult<T>> {
   const session = storedSession();
@@ -23,7 +34,7 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
 
 export const api = {
   /** With Telegram launch data the server returns this chat's session instead of a new one. */
-  createSession: (initData?: string) => request<{ id: string; alias: string }>("POST", "/api/session", { lang: "ru", initData }),
+  createSession: (initData?: string) => request<{ id: string; alias: string; lang: Lang }>("POST", "/api/session", { lang, initData }),
   catalog: () => request<CatalogItem[]>("GET", "/api/catalog"),
   cart: () => request<CartView>("GET", "/api/cart"),
   addToCart: (slug: string, qty: number, night: string) => request<CartView>("POST", "/api/cart", { slug, qty, night }),

@@ -19,7 +19,8 @@ describe("background activity in the manager feed", () => {
       const activity = planActivity(seed, TODAY);
       if (activity.kind === "request") {
         requests++;
-        expect(activity.summary.length).toBeGreaterThan(0);
+        expect(activity.summary.ru.length).toBeGreaterThan(0);
+        expect(activity.summary.en.length).toBeGreaterThan(0);
         continue;
       }
       orders++;

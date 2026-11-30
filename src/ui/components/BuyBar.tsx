@@ -5,7 +5,8 @@ import { useState } from "react";
 import { MAX_QTY_PER_DREAM, nightConflict } from "@/domain/cart";
 import type { DreamSlug } from "@/domain/catalog";
 import { api } from "../api";
-import { errorMessage, nightLabel } from "../format";
+import { errorMessage, nightInSentence } from "../format";
+import { useHref, useLang, useText } from "../lang";
 import { useBookableNights } from "../use-bookable-nights";
 import { useShop } from "../shop-context";
 import { haptic } from "../telegram";
@@ -29,6 +30,9 @@ export function BuyBar({ slug, name, price }: { slug: DreamSlug; name: string; p
   const [qty, setQty] = useState(1);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<Message | null>(null);
+  const lang = useLang();
+  const t = useText().buy;
+  const href = useHref();
 
   const inStock = catalog.find((d) => d.slug === slug)?.inStock ?? 0;
   const inCart = cart.items.find((item) => item.slug === slug);
@@ -46,28 +50,28 @@ export function BuyBar({ slug, name, price }: { slug: DreamSlug; name: string; p
     const error = await changeCart(() => api.addToCart(slug, qty, night));
     setBusy(false);
     haptic(error ? "error" : "success");
-    if (error) return setMessage({ kind: "error", text: errorMessage(error) });
+    if (error) return setMessage({ kind: "error", text: errorMessage(error, lang) });
     setOpen(false);
     setQty(1);
-    setMessage({ kind: "ok", text: `В корзине на ${nightLabel(night).toLowerCase()}` });
+    setMessage({ kind: "ok", text: t.addedFor(nightInSentence(night, lang)) });
   }
 
   return (
     <>
       <div className={styles.bar}>
         <div className={styles.price}>
-          <span>{soldOut ? "Нет в наличии" : inCart ? `В корзине: ${inCart.qty}` : "Цена"}</span>
+          <span>{soldOut ? t.soldOut : inCart ? t.inCartQty(inCart.qty) : t.price}</span>
           <b>{price}</b>
         </div>
         {message?.kind === "ok" ? (
-          <Link href="/app/cart" className={styles.primary}>
+          <Link href={href("/app/cart")} className={styles.primary}>
             <Icon name="check" size={18} />
-            В корзину
+            {t.goToCart}
           </Link>
         ) : (
           <button type="button" className={styles.primary} disabled={!ready || soldOut} onClick={() => setOpen(true)} aria-haspopup="dialog">
             <Icon name="calendar" size={18} />
-            {soldOut ? "Скоро вернётся" : "Выбрать ночь"}
+            {soldOut ? t.comingBack : t.pickNight}
           </button>
         )}
       </div>
@@ -78,15 +82,15 @@ export function BuyBar({ slug, name, price }: { slug: DreamSlug; name: string; p
       <Sheet open={open} onClose={() => setOpen(false)} title={name}>
         <div className={styles.sheetBody}>
           {inCart ? (
-            <p className={styles.note}>Этот сон уже в корзине на {nightLabel(inCart.night).toLowerCase()} — добавим туда же. Ночь можно сменить в корзине.</p>
+            <p className={styles.note}>{t.alreadyInCart(nightInSentence(inCart.night, lang))}</p>
           ) : (
             <NightPicker name={`night-${slug}`} nights={nights} value={night} onChange={setNight} isTaken={isTaken} />
           )}
-          <p className={styles.rules}>На одну ночь — до двух снов и до 6 часов. Занятые ночи отмечены.</p>
+          <p className={styles.rules}>{t.rules}</p>
           <div className={styles.row}>
-            <Stepper label="Количество" value={qty} min={1} max={max} onChange={setQty} />
+            <Stepper label={t.quantity} value={qty} min={1} max={max} onChange={setQty} />
             <button type="button" className={styles.add} disabled={busy || !night} onClick={add}>
-              {busy ? "Кладём…" : "В корзину"}
+              {busy ? t.adding : t.toCart}
             </button>
           </div>
           {message?.kind === "error" && (

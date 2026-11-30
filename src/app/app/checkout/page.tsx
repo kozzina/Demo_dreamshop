@@ -10,29 +10,27 @@ import { SkeletonCards } from "@/ui/components/Skeleton";
 import { Icon, type IconName } from "@/ui/components/Icon";
 import { TopBar } from "@/ui/components/TopBar";
 import { errorMessage, nightLabel, typo } from "@/ui/format";
+import { useHref, useLang, useText } from "@/ui/lang";
 import { useShop } from "@/ui/shop-context";
 import { haptic } from "@/ui/telegram";
 import styles from "./checkout.module.css";
 
-/** The demo never asks for personal or payment details: the order data is fictional and shown as text. */
-const DEMO_DETAILS = [
-  { label: "Покупатель", value: "Луна" },
-  { label: "Доставка", value: "Во сне · бесплатно" },
-  { label: "Оплата", value: "Демо: деньги не списываются" },
-] as const;
-
-/** What happens after «Оплатить», in the shop's own words (knowledge base, section 4). */
-const NEXT_STEPS: { icon: IconName; text: string }[] = [
-  { icon: "receipt", text: "Менеджер примет заказ" },
-  { icon: "sparkle", text: "Мастерская настроит сюжет под\u00a0вашу\u00a0ночь" },
-  { icon: "moon", text: "Сон придёт, когда вы уснёте" },
-];
+/**
+ * The demo never asks for personal or payment details: the order data is fictional and shown as text
+ * (ShopText.checkout.demoDetails). What happens after «Оплатить» is in the shop's own words
+ * (knowledge base, section 4); these are the icons of those three steps.
+ */
+const NEXT_STEP_ICONS: IconName[] = ["receipt", "sparkle", "moon"];
 
 export default function CheckoutPage() {
   const { cart, refresh, ready } = useShop();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const lang = useLang();
+  const t = useText().checkout;
+  const { toCatalog, total } = useText();
+  const href = useHref();
 
   async function pay() {
     setBusy(true);
@@ -40,20 +38,20 @@ export default function CheckoutPage() {
     const result = await api.placeOrder();
     if (!result.ok) {
       haptic("error");
-      setError(errorMessage(result.error));
+      setError(errorMessage(result.error, lang));
       setBusy(false);
       return;
     }
     haptic("success");
     await refresh();
-    router.push(`/app/orders?placed=${result.data.number}`);
+    router.push(href(`/app/orders?placed=${result.data.number}`));
   }
 
   if (!ready) {
     return (
       <>
-        <TopBar title="Оформление" back={{ href: "/app/cart", label: "В корзину" }} />
-        <SkeletonCards count={2} lines={2} label="Загружаем заказ…" />
+        <TopBar title={t.title} back={{ href: "/app/cart", label: t.back }} />
+        <SkeletonCards count={2} lines={2} label={t.loading} />
       </>
     );
   }
@@ -61,18 +59,18 @@ export default function CheckoutPage() {
   if (cart.items.length === 0 && !busy) {
     return (
       <>
-        <TopBar title="Оформление" back={{ href: "/app/cart", label: "В корзину" }} />
-        <EmptyState icon="bag" title="Нечего оформлять" text="Корзина пуста — выберите сон в каталоге." action={{ href: "/app", label: "В каталог" }} />
+        <TopBar title={t.title} back={{ href: "/app/cart", label: t.back }} />
+        <EmptyState icon="bag" title={t.empty} text={t.emptyText} action={{ href: "/app", label: toCatalog }} />
       </>
     );
   }
 
   return (
     <>
-      <TopBar title="Оформление" back={{ href: "/app/cart", label: "В корзину" }} />
+      <TopBar title={t.title} back={{ href: "/app/cart", label: t.back }} />
 
       <section className={`${styles.card} appear`} aria-labelledby="checkout-items">
-        <h2 id="checkout-items">Ваш заказ</h2>
+        <h2 id="checkout-items">{t.yourOrder}</h2>
         <ul className={styles.items}>
           {cart.items.map((item) => (
             <li key={item.slug}>
@@ -86,7 +84,7 @@ export default function CheckoutPage() {
                 </b>
                 <span>
                   <Icon name="moon" size={13} />
-                  {nightLabel(item.night)}
+                  {nightLabel(item.night, lang)}
                 </span>
               </span>
               <span className={styles.itemPrice}>{item.price}</span>
@@ -94,17 +92,17 @@ export default function CheckoutPage() {
           ))}
         </ul>
         <div className={styles.total}>
-          <span>Итого</span>
+          <span>{total}</span>
           <b>{cart.total}</b>
         </div>
       </section>
 
       <section className={styles.card} aria-labelledby="checkout-details">
         <h2 id="checkout-details">
-          Данные заказа <span className={styles.demoTag}>заполнены за вас</span>
+          {t.details} <span className={styles.demoTag}>{t.filledIn}</span>
         </h2>
         <dl className={styles.details}>
-          {DEMO_DETAILS.map((row) => (
+          {t.demoDetails.map((row) => (
             <div key={row.label}>
               <dt>{row.label}</dt>
               <dd>{row.value}</dd>
@@ -114,14 +112,14 @@ export default function CheckoutPage() {
       </section>
 
       <section className={styles.next} aria-labelledby="checkout-next">
-        <h2 id="checkout-next">Что будет дальше</h2>
+        <h2 id="checkout-next">{t.next}</h2>
         <ol>
-          {NEXT_STEPS.map((step) => (
-            <li key={step.text}>
+          {t.nextSteps.map((step, i) => (
+            <li key={step}>
               <span className={styles.nextIcon}>
-                <Icon name={step.icon} size={18} />
+                <Icon name={NEXT_STEP_ICONS[i]} size={18} />
               </span>
-              {step.text}
+              {step}
             </li>
           ))}
         </ol>
@@ -133,9 +131,9 @@ export default function CheckoutPage() {
         </p>
       )}
       <button type="button" className={styles.pay} disabled={busy || !ready} onClick={pay}>
-        {busy ? "Оформляем…" : `Оплатить ${cart.total} (демо)`}
+        {busy ? t.paying : t.pay(cart.total)}
       </button>
-      <p className={styles.note}>{typo("В демо данные вымышленные, деньги не списываются.")}</p>
+      <p className={styles.note}>{typo(t.note, lang)}</p>
     </>
   );
 }

@@ -4,6 +4,7 @@ import { addToCart as addLine, describeCart, setLine, type Cart, type CartError,
 import { CATALOG, type DreamSlug } from "@/domain/catalog";
 import { isBookableNight, today } from "@/domain/nights";
 import { fail, ok, type Result } from "@/domain/result";
+import type { Lang } from "@/shared/lang";
 import { db, type Db, type Tx } from "../db/client";
 import { cartLines, orderItems, orders } from "../db/schema";
 
@@ -36,30 +37,33 @@ async function saveCart(sessionId: string, cart: Cart, x: Executor): Promise<voi
 
 export type CartChangeError = CartError | "bad_night";
 
-/** Read the cart, apply one domain operation, save — in one transaction, so parallel taps do not lose an update. */
-async function change(sessionId: string, night: string | undefined, apply: (cart: Cart, stock: Stock) => Result<Cart, CartError>) {
+/**
+ * Read the cart, apply one domain operation, save — in one transaction, so parallel taps do not lose an update.
+ * Returns the cart with dream names in the buyer's language.
+ */
+async function change(sessionId: string, night: string | undefined, lang: Lang, apply: (cart: Cart, stock: Stock) => Result<Cart, CartError>) {
   if (night !== undefined && !isBookableNight(night)) return fail("bad_night" as const);
   return db().transaction(async (tx) => {
     const [cart, stock] = await Promise.all([loadCart(sessionId, tx), sessionStock(sessionId, tx)]);
     const result = apply(cart, stock);
     if (!result.ok) return result;
     await saveCart(sessionId, result.value, tx);
-    return ok(describeCart(result.value));
+    return ok(describeCart(result.value, lang));
   });
 }
 
-export const addToCart = (sessionId: string, slug: string, qty: number, night?: string) =>
-  change(sessionId, night, (cart, stock) => addLine(cart, stock, slug, qty, night ?? today()));
+export const addToCart = (sessionId: string, slug: string, qty: number, night?: string, lang: Lang = "ru") =>
+  change(sessionId, night, lang, (cart, stock) => addLine(cart, stock, slug, qty, night ?? today()));
 
 /** Sets quantity and night of one dream; qty 0 removes it. Keeps the current night if none is given. */
-export const updateCartLine = (sessionId: string, slug: string, qty: number, night?: string) =>
-  change(sessionId, night, (cart, stock) => setLine(cart, stock, slug, qty, night ?? cart.find((l) => l.slug === slug)?.night ?? today()));
+export const updateCartLine = (sessionId: string, slug: string, qty: number, night?: string, lang: Lang = "ru") =>
+  change(sessionId, night, lang, (cart, stock) => setLine(cart, stock, slug, qty, night ?? cart.find((l) => l.slug === slug)?.night ?? today()));
 
 export async function clearCart(sessionId: string) {
   await db().delete(cartLines).where(eq(cartLines.sessionId, sessionId));
   return describeCart([]);
 }
 
-export async function getCart(sessionId: string) {
-  return describeCart(await loadCart(sessionId));
+export async function getCart(sessionId: string, lang: Lang = "ru") {
+  return describeCart(await loadCart(sessionId), lang);
 }

@@ -12,4 +12,10 @@ describe("order notices", () => {
     const two = { ...order, items: [{ name: "Б", night: "2026-11-30" }, { name: "А", night: "2026-11-29" }] };
     expect(orderNotice({ ...two, status: "delivering" })).toContain("ждёт ночи 29 ноября");
   });
+
+  it("speaks English to an English buyer, with English names and dates", () => {
+    const en = { ...order, items: [{ name: "Forest Cabin", night: "2026-11-28" }] };
+    expect(orderNotice({ ...en, status: "new" }, "en")).toBe("Order #1047 is placed: “Forest Cabin” for the night of November 28. Total $8.90.");
+    expect(orderNotice({ ...en, status: "delivering" }, "en")).toContain("waiting for the night of November 28");
+  });
 });

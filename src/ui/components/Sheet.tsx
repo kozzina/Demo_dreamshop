@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
+import { useText } from "../lang";
 import { Icon } from "./Icon";
 import styles from "./Sheet.module.css";
 
@@ -10,6 +11,7 @@ import styles from "./Sheet.module.css";
  */
 export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const { close } = useText();
 
   useEffect(() => {
     const dialog = ref.current;
@@ -32,7 +34,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
         <div className={styles.head}>
           <span className={styles.grabber} aria-hidden />
           <h2>{title}</h2>
-          <button type="button" className={styles.close} aria-label="Закрыть" onClick={onClose}>
+          <button type="button" className={styles.close} aria-label={close} onClick={onClose}>
             <Icon name="close" size={18} />
           </button>
         </div>

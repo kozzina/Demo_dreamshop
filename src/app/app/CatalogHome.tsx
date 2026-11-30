@@ -7,8 +7,9 @@ import type { DreamSlug } from "@/domain/catalog";
 import type { DreamBlurb } from "@/shared/contract";
 import { DreamCard } from "@/ui/components/DreamCard";
 import { Icon } from "@/ui/components/Icon";
-import { greeting, MOTTO, PRINCIPLES, SETS, STORY } from "@/ui/content";
+import { CONTENT } from "@/ui/content";
 import { typo } from "@/ui/format";
+import { useContent, useHref, useLang, useText } from "@/ui/lang";
 import { findMood, MOODS } from "@/ui/moods";
 import { useShop } from "@/ui/shop-context";
 import { useAssistant } from "@/ui/assistant";
@@ -20,7 +21,11 @@ const TONIGHT_PICK: DreamSlug = "childhood-sea";
 
 const subscribeNever = () => () => {};
 /** The greeting depends on the buyer's clock, so it is only known in the browser. */
-const useGreeting = () => useSyncExternalStore(subscribeNever, () => greeting(new Date().getHours()), () => "Здравствуйте");
+function useGreeting(): string {
+  const lang = useLang();
+  const fallback = useText().hello;
+  return useSyncExternalStore(subscribeNever, () => CONTENT[lang].greeting(new Date().getHours()), () => fallback);
+}
 
 export function CatalogHome({ blurbs }: { blurbs: Record<DreamSlug, DreamBlurb> }) {
   const { catalog, ready } = useShop();
@@ -29,6 +34,11 @@ export function CatalogHome({ blurbs }: { blurbs: Record<DreamSlug, DreamBlurb> 
   const pathname = usePathname();
   const mood = findMood(useSearchParams().get("mood"));
   const hello = useGreeting();
+  const lang = useLang();
+  const t = useText().home;
+  const { demoFictional } = useText();
+  const content = useContent();
+  const href = useHref();
   // Sold-out dreams go last: the buyer sees what can be ordered first.
   const dreams = catalog.filter((dream) => mood.slugs.includes(dream.slug)).sort((a, b) => Number(a.inStock === 0) - Number(b.inStock === 0));
   const showFeatured = mood.id === "all";
@@ -47,15 +57,15 @@ export function CatalogHome({ blurbs }: { blurbs: Record<DreamSlug, DreamBlurb> 
           </span>
           Dream Shop
         </span>
-        <span className={styles.demo}>Демо · товары вымышлены</span>
+        <span className={styles.demo}>{demoFictional}</span>
       </header>
 
       <section className={styles.hero} aria-labelledby="home-title">
         <p className={styles.hello}>{hello}</p>
         <h1 id="home-title" className={styles.title}>
-          Какой сон
+          {t.titleTop}
           <br />
-          приснится сегодня?
+          {t.titleBottom}
         </h1>
       </section>
 
@@ -64,42 +74,42 @@ export function CatalogHome({ blurbs }: { blurbs: Record<DreamSlug, DreamBlurb> 
           <span className={styles.featureIcon}>
             <Icon name="sparkle" size={22} />
           </span>
-          <span className={styles.featureTitle}>Подобрать с{"\u00a0"}Соней</span>
-          <span className={styles.featureText}>{typo("Расскажите о настроении, а AI\u2011ассистент подберёт сон")}</span>
-          <span className={styles.featureAction}>Начать</span>
+          <span className={styles.featureTitle}>{t.pickWithSonya}</span>
+          <span className={styles.featureText}>{typo(t.pickWithSonyaText, lang)}</span>
+          <span className={styles.featureAction}>{t.start}</span>
         </button>
-        <Link href="/app/sets" className={styles.smallCard}>
+        <Link href={href("/app/sets")} className={styles.smallCard}>
           <span className={styles.featureIcon}>
             <Icon name="layers" size={20} />
           </span>
-          <span className={styles.featureTitle}>Наборы и подарки</span>
-          <span className={styles.featureText}>{SETS.length} набора и{"\u00a0"}сертификаты</span>
+          <span className={styles.featureTitle}>{t.setsTitle}</span>
+          <span className={styles.featureText}>{t.setsText(content.sets.length)}</span>
           <Icon name="arrow" size={18} />
         </Link>
-        <Link href={`/app/dream/${TONIGHT_PICK}`} className={styles.smallCard}>
+        <Link href={href(`/app/dream/${TONIGHT_PICK}`)} className={styles.smallCard}>
           <span className={styles.featureIcon}>
             <Icon name="moon" size={20} />
           </span>
-          <span className={styles.featureTitle}>Хит магазина</span>
-          <span className={styles.featureText}>{pick ? `${pick.name.ru}, ${pick.price}` : "Море из детства"}</span>
+          <span className={styles.featureTitle}>{t.bestseller}</span>
+          <span className={styles.featureText}>{pick ? `${pick.name[lang]}, ${pick.price}` : t.bestsellerFallback}</span>
           <Icon name="arrow" size={18} />
         </Link>
       </div>
 
       <div className={styles.sectionHead}>
-        <h2>Поводы</h2>
+        <h2>{t.occasions}</h2>
       </div>
-      <div className={styles.chips} role="group" aria-label="Подбор по поводу">
+      <div className={styles.chips} role="group" aria-label={t.occasionsLabel}>
         {MOODS.map((m) => (
           <button key={m.id} type="button" className={styles.chip} aria-pressed={m.id === mood.id} onClick={() => chooseMood(m.id)}>
-            {m.label}
+            {m.label[lang]}
           </button>
         ))}
       </div>
 
       <div className={styles.sectionHead}>
-        <h2>{mood.id === "all" ? "Все сны" : mood.label}</h2>
-        {ready && <span>{dreams.length} в каталоге</span>}
+        <h2>{mood.id === "all" ? t.allDreams : mood.label[lang]}</h2>
+        {ready && <span>{t.inCatalog(dreams.length)}</span>}
       </div>
       <ul className={styles.grid} aria-busy={!ready}>
         {!ready &&
@@ -114,16 +124,16 @@ export function CatalogHome({ blurbs }: { blurbs: Record<DreamSlug, DreamBlurb> 
       </ul>
       {!ready && (
         <p className="visually-hidden" role="status">
-          Загружаем каталог…
+          {t.loading}
         </p>
       )}
 
       <section className={styles.about} aria-labelledby="about-title">
-        <p className={styles.aboutEyebrow}>О мастерской</p>
-        <h2 id="about-title">{MOTTO}</h2>
-        <p>{typo(STORY)}</p>
+        <p className={styles.aboutEyebrow}>{t.about}</p>
+        <h2 id="about-title">{content.motto}</h2>
+        <p>{typo(content.story, lang)}</p>
         <ul>
-          {PRINCIPLES.map((principle) => (
+          {content.principles.map((principle) => (
             <li key={principle}>
               <Icon name="shield" size={18} />
               {principle}

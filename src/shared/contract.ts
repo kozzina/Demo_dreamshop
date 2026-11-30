@@ -8,7 +8,7 @@ import type { OrderStatus } from "@/domain/order";
 export interface CatalogItem {
   slug: DreamSlug;
   name: { ru: string; en: string };
-  genre: string;
+  genre: { ru: string; en: string };
   minutes: number;
   age: AgeRating;
   price: string;

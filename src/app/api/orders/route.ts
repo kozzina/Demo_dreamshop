@@ -4,7 +4,7 @@ import { listOrders, placeOrder } from "@/server/shop/orders";
 export async function GET(req: Request) {
   const session = await requireSession(req);
   if (isResponse(session)) return session;
-  return json(await listOrders(session.id));
+  return json(await listOrders(session));
 }
 
 /** Places an order from the cart. Payment is simulated: no money is charged. */

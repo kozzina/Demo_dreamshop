@@ -1,6 +1,7 @@
 import { nightConflict, type Cart } from "./cart";
 import { CATALOG, type DreamSlug } from "./catalog";
 import type { ManagerTopic } from "./manager-request";
+import type { Lang } from "@/shared/lang";
 import { addDays } from "./nights";
 
 /**
@@ -19,19 +20,19 @@ export const activityDue = (quietSeconds: number, seed: number): boolean =>
 
 export type Activity =
   | { kind: "order"; channel: "web" | "telegram"; lines: Cart }
-  | { kind: "request"; topic: ManagerTopic; summary: string };
+  | { kind: "request"; topic: ManagerTopic; summary: Record<Lang, string> };
 
 /**
  * Only what a person has to do (knowledge base, sections 5–7): questions the knowledge base
  * answers are Sonya's, so they never show up here as calls for a manager.
  */
-const REQUESTS: { topic: ManagerTopic; summary: string }[] = [
-  { topic: "certificate", summary: "Подарочный сертификат на $25" },
-  { topic: "certificate", summary: "Подарочный сертификат на $50" },
-  { topic: "reschedule", summary: "Хочет перенести ночь заказа на выходные" },
-  { topic: "cancel", summary: "Хочет отменить заказ: планы на эту ночь поменялись" },
-  { topic: "complaint", summary: "Сон прервался посреди ночи, просит перенести его на другую ночь" },
-  { topic: "other", summary: "Хочет заказать 20 снов для команды — больше лимита в одном заказе" },
+const REQUESTS: { topic: ManagerTopic; summary: Record<Lang, string> }[] = [
+  { topic: "certificate", summary: { ru: "Подарочный сертификат на $25", en: "Gift card for $25" } },
+  { topic: "certificate", summary: { ru: "Подарочный сертификат на $50", en: "Gift card for $50" } },
+  { topic: "reschedule", summary: { ru: "Хочет перенести ночь заказа на выходные", en: "Wants to move their order to a weekend night" } },
+  { topic: "cancel", summary: { ru: "Хочет отменить заказ: планы на эту ночь поменялись", en: "Wants to cancel an order: their plans for the night changed" } },
+  { topic: "complaint", summary: { ru: "Сон прервался посреди ночи, просит перенести его на другую ночь", en: "The dream was cut off mid-night; asks to move it to another night" } },
+  { topic: "other", summary: { ru: "Хочет заказать 20 снов для команды — больше лимита в одном заказе", en: "Wants to order 20 dreams for their team, more than one order allows" } },
 ];
 
 /** Dreams the shop sells right now (the sold-out seasonal one never shows up in orders). */

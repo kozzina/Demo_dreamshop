@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import type { ChatLine } from "@/shared/contract";
 import { api } from "../api";
-import { ASSISTANT_PROMPTS } from "../content";
+import { useContent, useHref, useText } from "../lang";
 import { useShop } from "../shop-context";
 import { hoodOn, subscribeHood } from "../hood";
 import { canReturnToChat, returnToChat } from "../telegram";
@@ -14,7 +14,6 @@ import styles from "./AssistantSheet.module.css";
 import { scrollToEnd } from "@/ui/scroll-to-end";
 
 const subscribeNever = () => () => {};
-const GREETING = "Я Соня, AI-ассистент магазина. Расскажите, какой сон хочется, — подберу и положу в корзину.";
 
 /**
  * Sonya. Inside Telegram she lives in the bot chat, so the sheet sends the buyer there and keeps
@@ -22,37 +21,42 @@ const GREETING = "Я Соня, AI-ассистент магазина. Расс�
  */
 export function AssistantSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const inTelegram = useSyncExternalStore(subscribeNever, canReturnToChat, () => false);
+  const t = useText().sonya;
   return (
-    <Sheet open={open} onClose={onClose} title="Соня">
+    <Sheet open={open} onClose={onClose} title={t.name}>
       {inTelegram ? <TelegramHint onClose={onClose} /> : <Chat open={open} />}
     </Sheet>
   );
 }
 
 function Intro() {
+  const t = useText().sonya;
   return (
     <div className={styles.intro}>
       <span className={styles.avatar}>
         <Icon name="sparkle" size={26} />
       </span>
-      <p>{GREETING}</p>
+      <p>{t.greeting}</p>
     </div>
   );
 }
 
 function TelegramHint({ onClose }: { onClose: () => void }) {
+  const t = useText().sonya;
+  const { assistantPrompts } = useContent();
+  const href = useHref();
   return (
     <>
       <Intro />
       <button type="button" className={styles.chatButton} onClick={returnToChat}>
         <Icon name="chat" size={20} />
-        Написать Соне в чат
+        {t.writeInChat}
       </button>
-      <p className={styles.label}>Или откройте подборку</p>
+      <p className={styles.label}>{t.orPick}</p>
       <ul className={styles.prompts}>
-        {ASSISTANT_PROMPTS.map((prompt) => (
+        {assistantPrompts.map((prompt) => (
           <li key={prompt.label}>
-            <Link href={prompt.href} onClick={onClose}>
+            <Link href={href(prompt.href)} onClick={onClose}>
               {prompt.label}
               <Icon name="arrow" size={16} />
             </Link>
@@ -73,6 +77,8 @@ function Chat({ open }: { open: boolean }) {
   const [draft, setDraft] = useState("");
   const [thinking, setThinking] = useState(false);
   const end = useRef<HTMLDivElement>(null);
+  const t = useText().sonya;
+  const { assistantPrompts } = useContent();
 
   useEffect(() => {
     if (!open || !ready || lines !== null) return;
@@ -91,7 +97,7 @@ function Chat({ open }: { open: boolean }) {
     setThinking(true);
     const result = await api.sendChat(clean);
     setThinking(false);
-    const answers = result.ok ? result.data.messages : ["Не получилось отправить. Проверьте связь и попробуйте ещё раз."];
+    const answers = result.ok ? result.data.messages : [t.sendFailed];
     const trace = result.ok ? result.data.trace : [];
     setLines((prev) => [...(prev ?? []), ...answers.map((answer, i) => ({ role: "assistant" as const, text: answer, trace: i === 0 ? trace : undefined }))]);
     if (result.ok && result.data.changed) await refresh();
@@ -109,7 +115,7 @@ function Chat({ open }: { open: boolean }) {
         {lines?.map((line, i) => (
           <Fragment key={i}>
             {hood && line.trace && line.trace.length > 0 && (
-              <ul className={styles.trace} aria-label="Как Соня получила ответ">
+              <ul className={styles.trace} aria-label={t.howSheAnswered}>
                 {line.trace.map((step) => (
                   <li key={step}>→ {step}</li>
                 ))}
@@ -119,7 +125,7 @@ function Chat({ open }: { open: boolean }) {
           </Fragment>
         ))}
         {thinking && (
-          <p className={`${styles.sonya} ${styles.typing}`} aria-label="Соня печатает">
+          <p className={`${styles.sonya} ${styles.typing}`} aria-label={t.typing}>
             <span />
             <span />
             <span />
@@ -130,7 +136,7 @@ function Chat({ open }: { open: boolean }) {
 
       {lines !== null && lines.length === 0 && !thinking && (
         <ul className={styles.chips}>
-          {ASSISTANT_PROMPTS.map((prompt) => (
+          {assistantPrompts.map((prompt) => (
             <li key={prompt.label}>
               <button type="button" onClick={() => send(prompt.label)}>
                 {prompt.label}
@@ -142,22 +148,22 @@ function Chat({ open }: { open: boolean }) {
 
       <form className={styles.composer} onSubmit={submit}>
         <label className="visually-hidden" htmlFor="sonya-input">
-          Сообщение Соне
+          {t.inputLabel}
         </label>
         <input
           id="sonya-input"
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          placeholder="Какой сон хочется?"
+          placeholder={t.placeholder}
           maxLength={2000}
           autoComplete="off"
           enterKeyHint="send"
         />
-        <button type="submit" aria-label="Отправить" disabled={!draft.trim() || thinking}>
+        <button type="submit" aria-label={t.send} disabled={!draft.trim() || thinking}>
           <Icon name="arrow" size={20} />
         </button>
       </form>
-      <p className={styles.note}>Соня — AI-ассистент. До 20 сообщений в день.</p>
+      <p className={styles.note}>{t.note}</p>
     </div>
   );
 }

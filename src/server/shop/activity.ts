@@ -1,11 +1,10 @@
 import "server-only";
 import { inArray, sql } from "drizzle-orm";
 import { activityDue, planActivity } from "@/domain/activity";
-import { cleanSummary } from "@/domain/manager-request";
 import { today } from "@/domain/nights";
 import { db } from "../db/client";
 import { events } from "../db/schema";
-import { recordOrder } from "./orders";
+import { recordOrder, requestPayload } from "./orders";
 
 /** One lock id for the whole app: only one request at a time decides whether the shop acts. */
 const ACTIVITY_LOCK = 4_242_017;
@@ -31,7 +30,7 @@ export async function maybeAddActivity(now = new Date()): Promise<void> {
     if (activity.kind === "order") {
       await recordOrder(tx, { sessionId: null, channel: activity.channel, alias, telegramChatId: null }, activity.lines);
     } else {
-      await tx.insert(events).values({ type: "manager_called", payload: { alias, topic: activity.topic, reason: cleanSummary(activity.summary) } });
+      await tx.insert(events).values({ type: "manager_called", payload: requestPayload(alias, activity.topic, activity.summary) });
     }
   });
 }

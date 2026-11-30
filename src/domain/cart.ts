@@ -1,3 +1,4 @@
+import type { Lang } from "@/shared/lang";
 import { findDream, type DreamSlug } from "./catalog";
 import { formatUsd, multiply, sum, type Cents } from "./money";
 import { fail, ok, type Result } from "./result";
@@ -78,12 +79,12 @@ export function cartTotal(cart: Cart): Cents {
   return sum(cart.map((line) => multiply(findDream(line.slug)!.price, line.qty)));
 }
 
-/** Cart as the assistant and the API see it: names and prices already formatted. */
-export function describeCart(cart: Cart) {
+/** Cart as the assistant and the API see it: names in the buyer's language, prices already formatted. */
+export function describeCart(cart: Cart, lang: Lang = "ru") {
   return {
     items: cart.map((line) => {
       const dream = findDream(line.slug)!;
-      return { slug: line.slug, name: dream.name.ru, qty: line.qty, night: line.night, price: formatUsd(dream.price) };
+      return { slug: line.slug, name: dream.name[lang], qty: line.qty, night: line.night, price: formatUsd(dream.price) };
     }),
     total: formatUsd(cartTotal(cart)),
   };
